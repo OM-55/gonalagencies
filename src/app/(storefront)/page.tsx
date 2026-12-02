@@ -3,8 +3,8 @@ import {
   DEFAULT_HERO_BANNER,
   DEFAULT_SEASONAL_PROMOS,
   DEFAULT_SECTION_VISIBILITY,
-  DEFAULT_STORE_BRAND_CONFIG,
 } from "@/lib/config/store";
+import { getPublishedStoreBrandConfig } from "@/lib/theme/server";
 import {
   getPreviewBestsellers,
   getPreviewBrandTiles,
@@ -25,8 +25,8 @@ import {
   WhyGonalSection,
 } from "@/components/storefront/sections/editorial-sections";
 
-export default function StorefrontHomePage() {
-  const brand = DEFAULT_STORE_BRAND_CONFIG;
+export default async function StorefrontHomePage() {
+  const brand = await getPublishedStoreBrandConfig();
   const visibility = DEFAULT_SECTION_VISIBILITY;
   const categories = DEFAULT_CATEGORY_TAXONOMY;
 

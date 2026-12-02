@@ -7,16 +7,19 @@ import {
   ExternalLink,
   FolderTree,
   LayoutDashboard,
+  LogOut,
   Menu,
   Package,
   Palette,
   ShoppingBag,
   Store,
 } from "lucide-react";
+import { signOutAdminAction } from "@/app/(admin-auth)/admin/login/actions";
 import { ColorModeToggle } from "@/components/theme/color-mode-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import type { AdminRole } from "@/lib/auth/admin";
 import { DEFAULT_STORE_BRAND_CONFIG } from "@/lib/config/store";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +27,7 @@ interface NavItem {
   label: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
-  status?: "ready" | "phase-3";
+  status?: "ready" | "upcoming";
 }
 
 const ADMIN_NAV_ITEMS: readonly NavItem[] = [
@@ -44,25 +47,25 @@ const ADMIN_NAV_ITEMS: readonly NavItem[] = [
     label: "Store Branding & Banners",
     href: "/admin",
     icon: Store,
-    status: "phase-3",
+    status: "upcoming",
   },
   {
     label: "Categories & Subcategories",
     href: "/admin",
     icon: FolderTree,
-    status: "phase-3",
+    status: "upcoming",
   },
   {
     label: "Products & Inventory",
     href: "/admin",
     icon: Package,
-    status: "phase-3",
+    status: "upcoming",
   },
   {
     label: "Orders",
     href: "/admin",
     icon: ShoppingBag,
-    status: "phase-3",
+    status: "upcoming",
   },
 ];
 
@@ -77,7 +80,7 @@ function SidebarLinks({
     <nav aria-label="Admin navigation" className="space-y-1">
       {ADMIN_NAV_ITEMS.map((item) => {
         const Icon = item.icon;
-        const isPlanned = item.status === "phase-3";
+        const isPlanned = item.status === "upcoming";
         const isActive =
           !isPlanned &&
           (item.href === "/admin"
@@ -96,7 +99,7 @@ function SidebarLinks({
                 <span className="truncate">{item.label}</span>
               </span>
               <Badge variant="subtle" className="px-1.5 text-[10px]">
-                Phase 3
+                Next
               </Badge>
             </div>
           );
@@ -127,7 +130,17 @@ function SidebarLinks({
  * Isolated Admin Control Room Shell.
  * Applies `.admin-theme` so custom storefront colours never reduce admin readability.
  */
-export function AdminShell({ children }: { children: React.ReactNode }) {
+export function AdminShell({
+  children,
+  adminEmail,
+  adminName,
+  primaryRole,
+}: {
+  children: React.ReactNode;
+  adminEmail: string;
+  adminName: string | null;
+  primaryRole: AdminRole;
+}) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = React.useState(false);
 
@@ -155,11 +168,32 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <SidebarLinks pathname={pathname} />
         </div>
 
-        <div className="border-t border-line p-3.5">
-          <p className="text-xs leading-relaxed text-ink-secondary">
-            Admin chrome stays neutral &amp; high-contrast regardless of custom
-            storefront theme colours.
-          </p>
+        <div className="space-y-3 border-t border-line p-3.5">
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <p className="truncate text-xs font-semibold text-ink-primary">
+                {adminName || adminEmail}
+              </p>
+              <Badge variant="primary" className="uppercase text-[10px]">
+                {primaryRole}
+              </Badge>
+            </div>
+            <p className="truncate text-[11px] text-ink-secondary">
+              {adminEmail}
+            </p>
+          </div>
+
+          <form action={signOutAdminAction}>
+            <Button
+              type="submit"
+              size="sm"
+              variant="outline"
+              className="w-full justify-start"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              <span>Sign Out</span>
+            </Button>
+          </form>
         </div>
       </aside>
 
@@ -181,10 +215,33 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 side="left"
                 title={`${DEFAULT_STORE_BRAND_CONFIG.storeName} Admin`}
               >
-                <SidebarLinks
-                  pathname={pathname}
-                  onNavigate={() => setMobileOpen(false)}
-                />
+                <div className="flex h-full flex-col justify-between gap-6">
+                  <SidebarLinks
+                    pathname={pathname}
+                    onNavigate={() => setMobileOpen(false)}
+                  />
+                  <div className="space-y-2.5 border-t border-line pt-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-xs font-semibold text-ink-primary">
+                        {adminEmail}
+                      </span>
+                      <Badge variant="primary" className="uppercase text-[10px]">
+                        {primaryRole}
+                      </Badge>
+                    </div>
+                    <form action={signOutAdminAction}>
+                      <Button
+                        type="submit"
+                        size="sm"
+                        variant="outline"
+                        className="w-full justify-start"
+                      >
+                        <LogOut className="h-4 w-4" aria-hidden="true" />
+                        <span>Sign Out</span>
+                      </Button>
+                    </form>
+                  </div>
+                </div>
               </SheetContent>
             </Sheet>
 

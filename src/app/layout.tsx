@@ -4,11 +4,8 @@ import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { DEFAULT_STORE_BRAND_CONFIG } from "@/lib/config/store";
 import { serializeStorefrontThemeCss } from "@/lib/theme/css-vars";
-import {
-  COLOR_MODE_COOKIE,
-  PUBLISHED_THEME_COOKIE,
-  parsePublishedThemeCookie,
-} from "@/lib/theme/store";
+import { getPublishedThemeTokens } from "@/lib/theme/server";
+import { COLOR_MODE_COOKIE } from "@/lib/theme/store";
 import type { ColorMode } from "@/lib/theme/types";
 import { ColorModeProvider } from "@/components/theme/color-mode-provider";
 
@@ -57,10 +54,10 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const cookieStore = await cookies();
-  const publishedTokens = parsePublishedThemeCookie(
-    cookieStore.get(PUBLISHED_THEME_COOKIE)?.value
-  );
+  const [cookieStore, publishedTokens] = await Promise.all([
+    cookies(),
+    getPublishedThemeTokens(),
+  ]);
   const initialMode = parseColorMode(cookieStore.get(COLOR_MODE_COOKIE)?.value);
   const storefrontCss = serializeStorefrontThemeCss(publishedTokens);
 

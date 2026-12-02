@@ -2,10 +2,13 @@
 
 import * as React from "react";
 import {
+  AlertCircle,
   AlertTriangle,
   CheckCircle2,
+  CloudUpload,
   LayoutGrid,
   List,
+  Loader2,
   Monitor,
   Moon,
   RotateCcw,
@@ -14,26 +17,25 @@ import {
   Sun,
   Undo2,
 } from "lucide-react";
+import {
+  discardThemeDraftAction,
+  publishThemeAction,
+  restoreDefaultThemeAction,
+  saveThemeDraftAction,
+} from "@/app/(admin)/admin/theme-studio/actions";
 import { ThemePreviewFrame } from "./theme-preview-frame";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  auditThemePalette,
-  isValidHexColor,
-} from "@/lib/theme/contrast";
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { auditThemePalette, isValidHexColor } from "@/lib/theme/contrast";
 import { serializeStorefrontThemeCss } from "@/lib/theme/css-vars";
-import {
-  DEFAULT_THEME_PRESET_ID,
-  THEME_PRESETS,
-  getDefaultThemeTokens,
-} from "@/lib/theme/presets";
-import {
-  PUBLISHED_THEME_COOKIE,
-  THEME_CONFIG_STORAGE_KEY,
-  createInitialThemeConfig,
-  encodePublishedThemeCookie,
-} from "@/lib/theme/store";
+import { THEME_PRESETS } from "@/lib/theme/presets";
 import type {
   ResolvedColorMode,
   StoreThemeConfig,
@@ -93,51 +95,36 @@ const EDITABLE_COLOR_FIELDS: readonly {
   },
 ];
 
-function tokensEqual(a: StoreThemeConfig["draft"], b: StoreThemeConfig["published"]): boolean {
+function tokensEqual(
+  a: StoreThemeConfig["draft"],
+  b: StoreThemeConfig["published"]
+): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-export function ThemeStudioClient() {
-  const [config, setConfig] = React.useState<StoreThemeConfig>(() =>
-    createInitialThemeConfig()
+export function ThemeStudioClient({
+  initialConfig,
+}: {
+  initialConfig: StoreThemeConfig;
+}) {
+  const [config, setConfig] = React.useState<StoreThemeConfig>(initialConfig);
+  const [savedDraftSnapshot, setSavedDraftSnapshot] = React.useState<string>(
+    JSON.stringify(initialConfig.draft)
   );
-  const [hydrated, setHydrated] = React.useState(false);
-  const [editingMode, setEditingMode] = React.useState<ResolvedColorMode>("light");
-  const [viewport, setViewport] = React.useState<"desktop" | "mobile">("desktop");
+  const [editingMode, setEditingMode] =
+    React.useState<ResolvedColorMode>("light");
+  const [viewport, setViewport] = React.useState<"desktop" | "mobile">(
+    "desktop"
+  );
   const [cardLayout, setCardLayout] = React.useState<"grid" | "list">("grid");
   const [statusMessage, setStatusMessage] = React.useState<string | null>(null);
-
-  // Hydrate persisted draft/published theme from localStorage (Phase 2 interim store)
-  React.useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(THEME_CONFIG_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as StoreThemeConfig;
-        if (parsed?.draft && parsed?.published) {
-          setConfig(parsed);
-        }
-      }
-    } catch {
-      // Fallback safely to default theme config
-    } finally {
-      setHydrated(true);
-    }
-  }, []);
-
-  // Persist changes to localStorage
-  React.useEffect(() => {
-    if (!hydrated) return;
-    try {
-      window.localStorage.setItem(
-        THEME_CONFIG_STORAGE_KEY,
-        JSON.stringify(config)
-      );
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [config, hydrated]);
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [isPending, startTransition] = React.useTransition();
 
   const hasUnpublishedChanges = !tokensEqual(config.draft, config.published);
+  const hasUnsavedLocalEdits =
+    JSON.stringify(config.draft) !== savedDraftSnapshot;
+
   const activePalette = config.draft[editingMode];
   const auditResults = React.useMemo(
     () => auditThemePalette(activePalette),
@@ -154,16 +141,20 @@ export function ThemeStudioClient() {
     const preset = THEME_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
 
+    setErrorMessage(null);
     setConfig((prev) => ({
       ...prev,
       activePresetId: preset.id,
       draft: structuredClone(preset.tokens),
       updatedAt: new Date().toISOString(),
     }));
-    setStatusMessage(`Loaded "${preset.name}" into draft. Preview and Publish when ready.`);
+    setStatusMessage(
+      `Loaded "${preset.name}" into editor. Click Save Draft or Publish Live to persist to PostgreSQL.`
+    );
   };
 
   const handleColorChange = (key: keyof ThemePalette, value: string) => {
+    setErrorMessage(null);
     setConfig((prev) => ({
       ...prev,
       activePresetId: null,
@@ -178,52 +169,91 @@ export function ThemeStudioClient() {
     }));
   };
 
+  const handleSaveDraft = () => {
+    setErrorMessage(null);
+    setStatusMessage(null);
+
+    startTransition(async () => {
+      const result = await saveThemeDraftAction({
+        activePresetId: config.activePresetId,
+        draft: config.draft,
+      });
+
+      if (!result.ok || !result.config) {
+        setErrorMessage(result.error ?? "Failed to save draft.");
+        return;
+      }
+
+      setConfig(result.config);
+      setSavedDraftSnapshot(JSON.stringify(result.config.draft));
+      setStatusMessage("Draft saved to Supabase PostgreSQL.");
+    });
+  };
+
   const handlePublish = () => {
-    const publishedTokens = structuredClone(config.draft);
-    const now = new Date().toISOString();
+    setErrorMessage(null);
+    setStatusMessage(null);
 
-    // Sync cookie for SSR zero-FOUC rendering across Storefront routes
-    document.cookie = `${PUBLISHED_THEME_COOKIE}=${encodePublishedThemeCookie(
-      publishedTokens
-    )}; path=/; max-age=31536000; SameSite=Lax`;
+    startTransition(async () => {
+      const result = await publishThemeAction({
+        activePresetId: config.activePresetId,
+        draft: config.draft,
+      });
 
-    // Immediately update active storefront style tag in current document
-    const styleEl = document.getElementById("gonal-storefront-theme");
-    if (styleEl) {
-      styleEl.textContent = serializeStorefrontThemeCss(publishedTokens);
-    }
+      if (!result.ok || !result.config) {
+        setErrorMessage(result.error ?? "Failed to publish theme.");
+        return;
+      }
 
-    setConfig((prev) => ({
-      ...prev,
-      published: publishedTokens,
-      version: prev.version + 1,
-      publishedAt: now,
-      updatedAt: now,
-    }));
-    setStatusMessage(
-      "Theme published! Open View Storefront to see your live Light and Dark themes."
-    );
+      const styleEl = document.getElementById("gonal-storefront-theme");
+      if (styleEl) {
+        styleEl.textContent = serializeStorefrontThemeCss(
+          result.config.published
+        );
+      }
+
+      setConfig(result.config);
+      setSavedDraftSnapshot(JSON.stringify(result.config.draft));
+      setStatusMessage(
+        `Theme v${result.config.version} published globally for all visitors and storefront cache revalidated.`
+      );
+    });
   };
 
   const handleDiscard = () => {
-    setConfig((prev) => ({
-      ...prev,
-      draft: structuredClone(prev.published),
-      updatedAt: new Date().toISOString(),
-    }));
-    setStatusMessage("Draft changes discarded. Reverted to currently published theme.");
+    setErrorMessage(null);
+    setStatusMessage(null);
+
+    startTransition(async () => {
+      const result = await discardThemeDraftAction();
+      if (!result.ok || !result.config) {
+        setErrorMessage(result.error ?? "Failed to discard draft.");
+        return;
+      }
+
+      setConfig(result.config);
+      setSavedDraftSnapshot(JSON.stringify(result.config.draft));
+      setStatusMessage("Draft reverted to currently published storefront theme.");
+    });
   };
 
   const handleRestoreDefault = () => {
-    setConfig((prev) => ({
-      ...prev,
-      activePresetId: DEFAULT_THEME_PRESET_ID,
-      draft: getDefaultThemeTokens(),
-      updatedAt: new Date().toISOString(),
-    }));
-    setStatusMessage(
-      'Restored default "Gonal Indigo & Copper" into draft. Click Publish Theme to apply live.'
-    );
+    setErrorMessage(null);
+    setStatusMessage(null);
+
+    startTransition(async () => {
+      const result = await restoreDefaultThemeAction();
+      if (!result.ok || !result.config) {
+        setErrorMessage(result.error ?? "Failed to restore default preset.");
+        return;
+      }
+
+      setConfig(result.config);
+      setSavedDraftSnapshot(JSON.stringify(result.config.draft));
+      setStatusMessage(
+        'Default "Gonal Indigo & Copper" loaded into draft. Click Publish Live to apply to all visitors.'
+      );
+    });
   };
 
   return (
@@ -241,9 +271,13 @@ export function ThemeStudioClient() {
               ) : (
                 <Badge variant="success">Published v{config.version}</Badge>
               )}
+              {hasUnsavedLocalEdits && (
+                <Badge variant="info">Unsaved Edits</Badge>
+              )}
             </div>
             <p className="text-sm text-ink-secondary">
-              Customize Light and Dark storefront themes independently with live WCAG contrast verification.
+              Customize Light and Dark storefront themes independently. Published
+              themes persist in PostgreSQL and apply globally to all customers.
             </p>
           </div>
 
@@ -251,6 +285,7 @@ export function ThemeStudioClient() {
             <Button
               variant="outline"
               size="sm"
+              disabled={isPending}
               onClick={handleRestoreDefault}
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
@@ -259,20 +294,33 @@ export function ThemeStudioClient() {
             <Button
               variant="outline"
               size="sm"
-              disabled={!hasUnpublishedChanges}
+              disabled={isPending || !hasUnpublishedChanges}
               onClick={handleDiscard}
             >
               <Undo2 className="h-4 w-4" aria-hidden="true" />
               <span>Discard</span>
             </Button>
             <Button
-              variant="accent"
+              variant="outline"
               size="sm"
-              disabled={!hasUnpublishedChanges}
-              onClick={handlePublish}
+              disabled={isPending || !hasUnsavedLocalEdits}
+              onClick={handleSaveDraft}
             >
               <Save className="h-4 w-4" aria-hidden="true" />
-              <span>Publish Theme</span>
+              <span>Save Draft</span>
+            </Button>
+            <Button
+              variant="accent"
+              size="sm"
+              disabled={isPending || !hasUnpublishedChanges}
+              onClick={handlePublish}
+            >
+              {isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <CloudUpload className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>Publish Live</span>
             </Button>
           </div>
         </div>
@@ -287,6 +335,16 @@ export function ThemeStudioClient() {
               aria-hidden="true"
             />
             <span>{statusMessage}</span>
+          </div>
+        )}
+
+        {errorMessage && (
+          <div
+            role="alert"
+            className="mt-4 flex items-center gap-2 rounded-token-md border border-status-danger/30 bg-status-danger-bg px-3.5 py-2.5 text-sm text-status-danger"
+          >
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{errorMessage}</span>
           </div>
         )}
       </Card>
@@ -357,7 +415,6 @@ export function ThemeStudioClient() {
                   </CardDescription>
                 </div>
 
-                {/* Light / Dark Editing Switcher */}
                 <div
                   role="tablist"
                   aria-label="Select theme mode to edit"
@@ -480,7 +537,7 @@ export function ThemeStudioClient() {
                     key={item.id}
                     className="flex items-center justify-between gap-2 rounded-token-sm border border-line bg-canvas px-3 py-2 text-xs"
                   >
-                    <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex min-w-0 items-center gap-2">
                       <span
                         className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border border-black/15 text-[10px] font-bold"
                         style={{
@@ -532,12 +589,12 @@ export function ThemeStudioClient() {
                 <div>
                   <CardTitle>Live Storefront Preview</CardTitle>
                   <CardDescription>
-                    Updates instantly as you edit tokens — zero impact on live shoppers until published.
+                    Updates instantly as you edit tokens — zero impact on live
+                    shoppers until published.
                   </CardDescription>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  {/* Viewport Toggle */}
                   <div className="inline-flex rounded-token-md border border-line bg-subtle p-1">
                     <button
                       type="button"
@@ -567,7 +624,6 @@ export function ThemeStudioClient() {
                     </button>
                   </div>
 
-                  {/* Card Layout Toggle */}
                   <div className="inline-flex rounded-token-md border border-line bg-subtle p-1">
                     <button
                       type="button"
