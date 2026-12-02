@@ -1,0 +1,442 @@
+"use client";
+
+import * as React from "react";
+import Image from "next/image";
+import { Eye, Heart, ImageIcon, ShoppingCart } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import type { ProductCardData } from "@/lib/config/store";
+import { calculateDiscountPercent, cn, formatINR } from "@/lib/utils";
+
+interface ProductCardProps {
+  product: ProductCardData;
+  layout?: "grid" | "list";
+  wishlisted?: boolean;
+  onToggleWishlist?: (product: ProductCardData) => void;
+  onQuickView?: (product: ProductCardData) => void;
+  onAddToCart?: (product: ProductCardData) => void;
+  className?: string;
+}
+
+/**
+ * Production Gonal Product Card:
+ * High-clarity retail card supporting real pricing, original MRP, auto-calculated discount %,
+ * availability status, product badges, wishlist, quick view, and add to cart.
+ * Never invents prices or discounts when offerPrice is null.
+ */
+export function ProductCard({
+  product,
+  layout = "grid",
+  wishlisted = false,
+  onToggleWishlist,
+  onQuickView,
+  onAddToCart,
+  className,
+}: ProductCardProps) {
+  const hasPricing = product.offerPrice !== null;
+  const discountPercent =
+    product.mrp !== null && product.offerPrice !== null
+      ? calculateDiscountPercent(product.mrp, product.offerPrice)
+      : 0;
+  const savingsAmount =
+    product.mrp !== null &&
+    product.offerPrice !== null &&
+    product.mrp > product.offerPrice
+      ? product.mrp - product.offerPrice
+      : 0;
+  const primaryBadge = product.badges?.[0] ?? null;
+
+  if (layout === "list") {
+    return (
+      <article
+        className={cn(
+          "group flex gap-4 border-b border-line bg-surface p-4 transition-colors duration-150 last:border-b-0 sm:rounded-token-lg sm:border sm:last:border-b sm:hover:border-brand-primary/40",
+          className
+        )}
+      >
+        {/* Product Image Stage */}
+        <button
+          type="button"
+          onClick={() => onQuickView?.(product)}
+          aria-label={`Quick view ${product.title}`}
+          className="relative h-28 w-28 shrink-0 overflow-hidden rounded-token-md bg-product-stage p-2.5 text-left sm:h-32 sm:w-32"
+        >
+          {discountPercent > 0 && (
+            <Badge
+              variant="success"
+              className="absolute top-1.5 left-1.5 z-10 px-1.5 py-0.5 text-[11px]"
+            >
+              {discountPercent}% OFF
+            </Badge>
+          )}
+          {product.imageUrl ? (
+            <Image
+              src={product.imageUrl}
+              alt={product.title}
+              fill
+              sizes="128px"
+              className="object-cover transition-transform duration-300 group-hover:scale-105"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center text-slate-400">
+              <ImageIcon className="h-8 w-8" aria-hidden="true" />
+            </div>
+          )}
+        </button>
+
+        {/* Details */}
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate text-xs font-semibold uppercase tracking-wider text-brand-primary">
+                {product.brandName}
+              </span>
+              <button
+                type="button"
+                onClick={() => onToggleWishlist?.(product)}
+                aria-label={
+                  wishlisted
+                    ? `Remove ${product.title} from wishlist`
+                    : `Save ${product.title} to wishlist`
+                }
+                aria-pressed={wishlisted}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-subtle hover:text-brand-accent"
+              >
+                <Heart
+                  className={cn(
+                    "h-4 w-4",
+                    wishlisted && "fill-brand-accent text-brand-accent"
+                  )}
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+
+            <h3 className="line-clamp-2 font-display text-[15px] font-semibold leading-snug text-ink-primary sm:text-base">
+              <button
+                type="button"
+                onClick={() => onQuickView?.(product)}
+                className="text-left hover:text-brand-primary"
+              >
+                {product.title}
+              </button>
+            </h3>
+
+            {product.keySpecs.length > 0 && (
+              <p className="truncate text-xs text-ink-secondary">
+                {product.keySpecs.slice(0, 2).join(" • ")}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-end justify-between gap-2 pt-1">
+            <div>
+              {hasPricing && product.offerPrice !== null ? (
+                <div className="space-y-0.5">
+                  <div className="flex items-baseline gap-2">
+                    <span className="price-numeric text-base font-bold text-ink-primary sm:text-lg">
+                      {formatINR(product.offerPrice)}
+                    </span>
+                    {product.mrp !== null &&
+                      product.mrp > product.offerPrice && (
+                        <span className="price-numeric text-xs text-ink-secondary line-through">
+                          {formatINR(product.mrp)}
+                        </span>
+                      )}
+                  </div>
+                  {savingsAmount > 0 && (
+                    <p className="price-numeric text-xs font-semibold text-status-success">
+                      You save {formatINR(savingsAmount)}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs font-semibold text-ink-primary">
+                  {product.availabilityLabel ?? "In-store pricing"}
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => onQuickView?.(product)}
+                className="min-h-[36px] px-2.5 text-xs"
+              >
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Details</span>
+              </Button>
+              <Button
+                size="sm"
+                variant="accent"
+                disabled={!product.inStock}
+                onClick={() => onAddToCart?.(product)}
+                className="min-h-[36px] px-3 text-xs"
+              >
+                <ShoppingCart className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Add</span>
+              </Button>
+            </div>
+          </div>
+        </div>
+      </article>
+    );
+  }
+
+  return (
+    <article
+      className={cn(
+        "group flex flex-col overflow-hidden rounded-token-lg border border-line bg-surface transition-all duration-200 hover:border-brand-primary/35 hover:shadow-md",
+        className
+      )}
+    >
+      {/* Image Stage */}
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-product-stage">
+        <div className="absolute top-3 left-3 z-10 flex flex-wrap gap-1.5">
+          {discountPercent > 0 && (
+            <Badge variant="success">{discountPercent}% OFF</Badge>
+          )}
+          {primaryBadge && (
+            <Badge variant="primary" className="shadow-xs">
+              {primaryBadge}
+            </Badge>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onToggleWishlist?.(product)}
+          aria-label={
+            wishlisted
+              ? `Remove ${product.title} from wishlist`
+              : `Save ${product.title} to wishlist`
+          }
+          aria-pressed={wishlisted}
+          className="absolute top-2.5 right-2.5 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-slate-700 shadow-xs transition-transform duration-150 hover:scale-105 hover:bg-white"
+        >
+          <Heart
+            className={cn(
+              "h-4 w-4",
+              wishlisted && "fill-red-600 text-red-600"
+            )}
+            aria-hidden="true"
+          />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onQuickView?.(product)}
+          aria-label={`Quick view ${product.title}`}
+          className="relative block h-full w-full p-4 text-left"
+        >
+          {product.imageUrl ? (
+            <Image
+              src={product.imageUrl}
+              alt={product.title}
+              fill
+              sizes="(max-width: 640px) 78vw, (max-width: 1024px) 34vw, 24vw"
+              className="object-cover transition-transform duration-300 ease-out group-hover:scale-[1.04]"
+            />
+          ) : (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-slate-400">
+              <ImageIcon className="h-9 w-9" aria-hidden="true" />
+            </div>
+          )}
+        </button>
+
+        {/* Quick View subtle bottom pill on hover (desktop) */}
+        <div className="pointer-events-none absolute inset-x-3 bottom-2.5 hidden justify-center opacity-0 transition-opacity duration-150 group-hover:opacity-100 md:flex">
+          <button
+            type="button"
+            onClick={() => onQuickView?.(product)}
+            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-slate-900/85 px-3.5 py-1.5 text-xs font-semibold text-white backdrop-blur-xs transition-colors hover:bg-slate-900"
+          >
+            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Quick View</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Card Content */}
+      <div className="flex flex-1 flex-col gap-2.5 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <span className="truncate text-xs font-semibold uppercase tracking-wider text-brand-primary">
+            {product.brandName}
+          </span>
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 text-xs font-medium",
+              product.inStock ? "text-status-success" : "text-status-danger"
+            )}
+          >
+            <span
+              className={cn(
+                "h-1.5 w-1.5 rounded-full",
+                product.inStock ? "bg-status-success" : "bg-status-danger"
+              )}
+              aria-hidden="true"
+            />
+            {product.inStock ? "Available" : "Out of Stock"}
+          </span>
+        </div>
+
+        <h3 className="line-clamp-2 min-h-[2.7rem] font-display text-[15px] font-semibold leading-snug text-ink-primary sm:text-base">
+          <button
+            type="button"
+            onClick={() => onQuickView?.(product)}
+            className="text-left transition-colors hover:text-brand-primary"
+          >
+            {product.title}
+          </button>
+        </h3>
+
+        {product.keySpecs.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {product.keySpecs.slice(0, 2).map((spec) => (
+              <span
+                key={spec}
+                className="rounded-token-sm bg-subtle px-2 py-0.5 text-xs font-medium text-ink-secondary"
+              >
+                {spec}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* Pricing Block */}
+        <div className="mt-auto border-t border-line pt-3">
+          {hasPricing && product.offerPrice !== null ? (
+            <div className="space-y-0.5">
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                <span className="price-numeric text-lg font-bold text-ink-primary sm:text-xl">
+                  {formatINR(product.offerPrice)}
+                </span>
+                {product.mrp !== null &&
+                  product.mrp > product.offerPrice && (
+                    <span className="price-numeric text-sm text-ink-secondary line-through">
+                      {formatINR(product.mrp)}
+                    </span>
+                  )}
+              </div>
+              {savingsAmount > 0 && (
+                <p className="price-numeric text-xs font-semibold text-status-success">
+                  You save {formatINR(savingsAmount)}
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-0.5">
+              <p className="text-sm font-semibold text-ink-primary">
+                In-Store Pricing
+              </p>
+              <p className="text-xs text-ink-secondary">
+                {product.availabilityLabel ?? "Check showroom for current offer"}
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Actions */}
+        <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => onQuickView?.(product)}
+            className="w-full"
+          >
+            <Eye className="h-4 w-4" aria-hidden="true" />
+            <span>Details</span>
+          </Button>
+          <Button
+            size="sm"
+            variant="accent"
+            disabled={!product.inStock}
+            onClick={() => onAddToCart?.(product)}
+            className="w-full"
+          >
+            <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+            <span>Add</span>
+          </Button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+/**
+ * Neutral structural specimen used strictly inside Admin Theme Studio previews.
+ */
+export function ProductCardSpecimen({
+  layout = "grid",
+}: {
+  layout?: "grid" | "list";
+}) {
+  return (
+    <div
+      className={cn(
+        "overflow-hidden rounded-token-lg border border-line bg-surface",
+        layout === "list" ? "flex gap-3 p-3" : "flex flex-col"
+      )}
+    >
+      <div
+        className={cn(
+          "relative flex items-center justify-center bg-product-stage text-slate-500",
+          layout === "list"
+            ? "h-24 w-24 shrink-0 rounded-token-md"
+            : "aspect-[4/3] w-full p-4"
+        )}
+      >
+        <Badge
+          variant="success"
+          className="absolute top-2 left-2 px-1.5 py-0.5 text-[11px]"
+        >
+          [XX% OFF]
+        </Badge>
+        <div className="flex flex-col items-center gap-1">
+          <ImageIcon className="h-7 w-7 text-slate-400" aria-hidden="true" />
+          {layout === "grid" && (
+            <span className="text-[11px] font-medium text-slate-500">
+              Neutral Product Stage
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div
+        className={cn(
+          "flex flex-1 flex-col gap-2",
+          layout === "grid" && "p-3.5"
+        )}
+      >
+        <div className="flex flex-wrap gap-1.5">
+          <Badge variant="subtle">[Capacity / Size]</Badge>
+          <Badge variant="subtle">[Energy Rating]</Badge>
+        </div>
+        <p className="line-clamp-2 font-display text-sm font-semibold text-ink-primary">
+          [Appliance Model Title Slot]
+        </p>
+        <div className="space-y-0.5">
+          <div className="flex items-baseline gap-2">
+            <span className="price-numeric text-base font-bold text-ink-primary">
+              ₹[Offer Price]
+            </span>
+            <span className="price-numeric text-xs text-ink-secondary line-through">
+              ₹[MRP]
+            </span>
+          </div>
+          <p className="text-xs font-semibold text-status-success">
+            You save ₹[Savings]
+          </p>
+        </div>
+        <p className="text-xs font-medium text-ink-secondary">
+          • [Stock &amp; Delivery Slot]
+        </p>
+        <Button size="sm" variant="accent" className="mt-auto w-full">
+          <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+          <span>Add to Cart</span>
+        </Button>
+      </div>
+    </div>
+  );
+}
