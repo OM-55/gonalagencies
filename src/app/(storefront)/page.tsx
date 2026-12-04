@@ -1,9 +1,13 @@
 import {
-  DEFAULT_CATEGORY_TAXONOMY,
   DEFAULT_HERO_BANNER,
   DEFAULT_SEASONAL_PROMOS,
   DEFAULT_SECTION_VISIBILITY,
 } from "@/lib/config/store";
+import {
+  getPublicBrands,
+  getPublicCategories,
+  getPublishedProducts,
+} from "@/lib/catalog/server";
 import { getPublishedStoreBrandConfig } from "@/lib/theme/server";
 import {
   getPreviewBestsellers,
@@ -26,20 +30,42 @@ import {
 } from "@/components/storefront/sections/editorial-sections";
 
 export default async function StorefrontHomePage() {
-  const brand = await getPublishedStoreBrandConfig();
-  const visibility = DEFAULT_SECTION_VISIBILITY;
-  const categories = DEFAULT_CATEGORY_TAXONOMY;
+  const [brand, categories, dbBrands, dbProducts] = await Promise.all([
+    getPublishedStoreBrandConfig(),
+    getPublicCategories(),
+    getPublicBrands(),
+    getPublishedProducts(),
+  ]);
 
-  // Strictly isolated development preview fixtures (returns empty in production
-  // until real admin-managed catalog rows connect in Phase 3).
-  const bestsellers = getPreviewBestsellers();
-  const newArrivals = getPreviewNewArrivals();
-  const featuredProduct = getPreviewFeaturedProduct();
-  const brandTiles = getPreviewBrandTiles();
+  const visibility = DEFAULT_SECTION_VISIBILITY;
+
+  // Use live PostgreSQL published products when available;
+  // in local dev only, fall back to isolated non-priced demonstration specimens.
+  const dbBestsellers = dbProducts.filter((p) => p.isBestseller);
+  const bestsellers =
+    dbBestsellers.length > 0
+      ? dbBestsellers.slice(0, 8)
+      : dbProducts.length > 0
+        ? dbProducts.slice(0, 4)
+        : getPreviewBestsellers();
+
+  const dbNewArrivals = dbProducts.filter((p) => p.isNewArrival);
+  const newArrivals =
+    dbNewArrivals.length > 0
+      ? dbNewArrivals.slice(0, 4)
+      : dbProducts.length > 0
+        ? dbProducts.slice(0, 4)
+        : getPreviewNewArrivals();
+
+  const featuredProduct =
+    dbProducts.find((p) => p.isFeatured) ??
+    dbProducts[0] ??
+    getPreviewFeaturedProduct();
+
+  const brandTiles = dbBrands.length > 0 ? dbBrands : getPreviewBrandTiles();
 
   return (
     <div className="flex flex-col gap-12 md:gap-16">
-      {/* 1. Promotional Hero */}
       {visibility.hero && (
         <HeroSection
           banner={DEFAULT_HERO_BANNER}
@@ -48,38 +74,30 @@ export default async function StorefrontHomePage() {
         />
       )}
 
-      {/* 2. Shop by Category */}
       {visibility.categories && (
         <CategoryShowcaseSection categories={categories} />
       )}
 
-      {/* 3. Bestselling Appliances */}
       {visibility.bestsellers && <BestsellersSection products={bestsellers} />}
 
-      {/* 4. Special Offers */}
       {visibility.specialOffers && (
         <SpecialOffersSection storeName={brand.storeName} />
       )}
 
-      {/* 5. New Arrivals */}
       {visibility.newArrivals && <NewArrivalsSection products={newArrivals} />}
 
-      {/* 6. Shop by Brand */}
       {visibility.brands && (
         <BrandShowcaseSection brands={brandTiles} storeName={brand.storeName} />
       )}
 
-      {/* 7. Featured Product Showcase */}
       {visibility.featuredShowcase && (
         <FeaturedShowcaseSection product={featuredProduct} />
       )}
 
-      {/* 8. Seasonal Promotions */}
       {visibility.seasonalPromotions && (
         <SeasonalPromotionsSection promos={DEFAULT_SEASONAL_PROMOS} />
       )}
 
-      {/* 9. Why Shop at Gonal? (Section 10 is Store Information & Footer in layout) */}
       {visibility.whyGonal && <WhyGonalSection brand={brand} />}
     </div>
   );

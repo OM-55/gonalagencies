@@ -79,7 +79,7 @@ function CategoryTile({
     return (
       <Link
         id={`category-${category.slug}`}
-        href={`#bestsellers`}
+        href={`/categories/${category.slug}`}
         className="group flex items-center gap-4 overflow-hidden rounded-token-lg border border-line bg-surface p-3.5 transition-all duration-200 hover:border-brand-primary/50 hover:shadow-md sm:p-4"
       >
         <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-token-md bg-product-stage sm:h-28 sm:w-28">
@@ -121,7 +121,7 @@ function CategoryTile({
   return (
     <Link
       id={`category-${category.slug}`}
-      href={`#bestsellers`}
+      href={`/categories/${category.slug}`}
       className={cn(
         "group flex flex-col overflow-hidden rounded-token-lg border border-line bg-surface transition-all duration-200 hover:border-brand-primary/50 hover:shadow-md"
       )}

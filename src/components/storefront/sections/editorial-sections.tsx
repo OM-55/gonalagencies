@@ -78,13 +78,13 @@ export function SpecialOffersSection({
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <Button asChild size="lg" variant="accent">
-              <Link href="#categories">
+              <Link href="/products">
                 <span>Explore Appliance Range</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </Button>
             <Link
-              href="#showroom-info"
+              href="/support"
               className="inline-flex min-h-[48px] items-center rounded-token-md border border-current/35 px-5 text-sm font-semibold transition-colors hover:bg-current/10"
             >
               Visit or Contact Showroom
@@ -152,7 +152,7 @@ export function BrandShowcaseSection({
         {activeBrands.map((brandItem) => (
           <Link
             key={brandItem.id}
-            href="#categories"
+            href={`/search?q=${encodeURIComponent(brandItem.name)}`}
             className="group flex flex-col justify-between gap-4 bg-surface p-5 transition-colors duration-150 hover:bg-subtle"
           >
             <div className="flex items-center justify-between gap-2">

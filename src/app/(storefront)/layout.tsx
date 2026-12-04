@@ -1,4 +1,4 @@
-import { DEFAULT_CATEGORY_TAXONOMY } from "@/lib/config/store";
+import { getPublicCategories } from "@/lib/catalog/server";
 import { getPublishedStoreBrandConfig } from "@/lib/theme/server";
 import { StorefrontHeader } from "@/components/storefront/header";
 import { StorefrontFooter } from "@/components/storefront/footer";
@@ -10,7 +10,10 @@ export default async function StorefrontLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const brand = await getPublishedStoreBrandConfig();
+  const [brand, categories] = await Promise.all([
+    getPublishedStoreBrandConfig(),
+    getPublicCategories(),
+  ]);
 
   return (
     <StorefrontStateProvider>
@@ -18,17 +21,11 @@ export default async function StorefrontLayout({
         id="top"
         className="storefront-theme flex min-h-dvh flex-col bg-canvas text-ink-primary"
       >
-        <StorefrontHeader
-          brand={brand}
-          categories={DEFAULT_CATEGORY_TAXONOMY}
-        />
+        <StorefrontHeader brand={brand} categories={categories} />
         <main id="main-content" className="flex-1">
           {children}
         </main>
-        <StorefrontFooter
-          brand={brand}
-          categories={DEFAULT_CATEGORY_TAXONOMY}
-        />
+        <StorefrontFooter brand={brand} categories={categories} />
         <MobileBottomNav />
       </div>
     </StorefrontStateProvider>

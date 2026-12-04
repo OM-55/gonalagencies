@@ -19,7 +19,6 @@ export function StorefrontFooter({
       className="border-t border-line bg-surface pb-20 md:pb-0"
     >
       <div className="mx-auto grid max-w-[1360px] gap-10 px-4 py-14 sm:grid-cols-2 lg:grid-cols-12 lg:px-6">
-        {/* Column 1: Store Identity & Physical Showroom Details */}
         <div className="space-y-4 lg:col-span-4">
           <BrandMark brand={brand} />
           {brand.storeDescription && (
@@ -42,7 +41,10 @@ export function StorefrontFooter({
                   className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary"
                   aria-hidden="true"
                 />
-                <span>Visit our local {brand.storeName} showroom for live product demos &amp; in-person assistance.</span>
+                <span>
+                  Visit our local {brand.storeName} showroom for live product
+                  demos &amp; in-person assistance.
+                </span>
               </p>
             )}
 
@@ -83,7 +85,6 @@ export function StorefrontFooter({
           </div>
         </div>
 
-        {/* Column 2: Dynamic Categories */}
         <div className="space-y-3.5 lg:col-span-3">
           <h2 className="font-display text-xs font-bold uppercase tracking-widest text-ink-primary">
             Appliance Categories
@@ -92,7 +93,7 @@ export function StorefrontFooter({
             {activeCategories.map((cat) => (
               <li key={cat.id}>
                 <Link
-                  href={`#category-${cat.slug}`}
+                  href={`/categories/${cat.slug}`}
                   className="inline-block text-ink-secondary transition-colors hover:text-brand-primary"
                 >
                   {cat.name}
@@ -102,50 +103,63 @@ export function StorefrontFooter({
           </ul>
         </div>
 
-        {/* Column 3: Customer Assistance */}
         <div className="space-y-3.5 lg:col-span-3">
           <h2 className="font-display text-xs font-bold uppercase tracking-widest text-ink-primary">
             Customer Assistance
           </h2>
           <ul className="space-y-2.5 text-sm text-ink-secondary">
             <li>
-              <Link href="#why-gonal" className="hover:text-brand-primary">
+              <Link href="/support" className="hover:text-brand-primary">
                 Delivery &amp; Installation Guidance
               </Link>
             </li>
             <li>
-              <Link href="#why-gonal" className="hover:text-brand-primary">
+              <Link href="/support#warranty" className="hover:text-brand-primary">
                 Manufacturer Warranty Information
               </Link>
             </li>
             <li>
-              <Link href="#categories" className="hover:text-brand-primary">
-                Browse All Categories
+              <Link href="/products" className="hover:text-brand-primary">
+                Browse All Appliances
               </Link>
             </li>
             <li>
-              <Link href="#brands" className="hover:text-brand-primary">
-                Shop by Brand
+              <Link href="/wishlist" className="hover:text-brand-primary">
+                Saved Wishlist
               </Link>
             </li>
           </ul>
         </div>
 
-        {/* Column 4: Store Policies */}
         <div className="space-y-3.5 lg:col-span-2">
           <h2 className="font-display text-xs font-bold uppercase tracking-widest text-ink-primary">
             Information
           </h2>
           <ul className="space-y-2.5 text-sm text-ink-secondary">
-            <li>Return &amp; Replacement</li>
-            <li>Privacy Policy</li>
-            <li>Terms of Use</li>
-            <li>Store Support</li>
+            <li>
+              <Link href="/policies/returns" className="hover:text-brand-primary">
+                Return &amp; Replacement
+              </Link>
+            </li>
+            <li>
+              <Link href="/policies/privacy" className="hover:text-brand-primary">
+                Privacy Policy
+              </Link>
+            </li>
+            <li>
+              <Link href="/policies/terms" className="hover:text-brand-primary">
+                Terms of Use
+              </Link>
+            </li>
+            <li>
+              <Link href="/support" className="hover:text-brand-primary">
+                Store Support
+              </Link>
+            </li>
           </ul>
         </div>
       </div>
 
-      {/* Bottom Legal & Subtle Owner Access Strip */}
       <div className="border-t border-line bg-subtle">
         <div className="mx-auto flex max-w-[1360px] flex-col items-center justify-between gap-2 px-4 py-4 text-xs text-ink-secondary sm:flex-row lg:px-6">
           <p>

@@ -146,7 +146,7 @@ export const DEFAULT_HERO_BANNER: HomepageBannerConfig = {
   primaryCtaLabel: "Explore Categories",
   primaryCtaHref: "#categories",
   secondaryCtaLabel: "Browse Appliances",
-  secondaryCtaHref: "#bestsellers",
+  secondaryCtaHref: "/products",
   desktopImageUrl: "/images/hero-appliances.jpg",
   mobileImageUrl: "/images/hero-appliances.jpg",
 };
@@ -249,7 +249,7 @@ export const DEFAULT_SEASONAL_PROMOS: readonly SeasonalPromoItem[] = [
     description:
       "Compare split air conditioners, desert coolers, and energy-saving ceiling fans chosen for Indian summers and voltage conditions.",
     ctaLabel: "Explore Cooling Range",
-    ctaHref: "#category-air-conditioners",
+    ctaHref: "/categories/air-conditioners",
     imageUrl: "/images/seasonal-cooling.jpg",
     imageAlt: "Modern living room equipped with a split air conditioner and ceiling fan",
     isActive: true,
@@ -261,7 +261,7 @@ export const DEFAULT_SEASONAL_PROMOS: readonly SeasonalPromoItem[] = [
     description:
       "Browse frost-free refrigerators and automatic washing machines sized for compact apartments and large joint families alike.",
     ctaLabel: "Explore Home Essentials",
-    ctaHref: "#category-refrigerators",
+    ctaHref: "/categories/refrigerators",
     imageUrl: "/images/feature-showcase.jpg",
     imageAlt: "Modern kitchen and utility corner with stainless-steel refrigerator and front-load washing machine",
     isActive: true,

@@ -3,6 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ChevronDown,
   ChevronRight,
@@ -37,7 +38,8 @@ export function StorefrontHeader({
   brand: StoreBrandConfig;
   categories: readonly CategoryNavItem[];
 }) {
-  const { cartCount, wishlistIds } = useStorefrontState();
+  const router = useRouter();
+  const { cartCount, wishlistIds, setCartDrawerOpen } = useStorefrontState();
   const activeCategories = React.useMemo(
     () => categories.filter((c) => c.isActive),
     [categories]
@@ -64,6 +66,17 @@ export function StorefrontHeader({
     );
   }, [activeCategories, query]);
 
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = query.trim();
+    setSearchFocused(false);
+    if (trimmed) {
+      router.push(`/search?q=${encodeURIComponent(trimmed)}`);
+    } else {
+      router.push("/search");
+    }
+  };
+
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur-md">
       {/* Tier 1: Desktop Utility Strip */}
@@ -80,7 +93,7 @@ export function StorefrontHeader({
               </a>
             ) : (
               <Link
-                href="#showroom-info"
+                href="/support"
                 className="inline-flex items-center gap-1.5 font-medium text-ink-primary hover:text-brand-primary"
               >
                 <Store className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
@@ -114,7 +127,6 @@ export function StorefrontHeader({
       {/* Tier 2: Main Bar */}
       <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-3 px-4 py-2.5 md:px-6 md:py-3">
         <div className="flex items-center gap-2">
-          {/* Mobile Categories Drawer Trigger */}
           <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
             <SheetTrigger asChild>
               <button
@@ -138,22 +150,30 @@ export function StorefrontHeader({
                   <p className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-ink-secondary">
                     Appliance Categories
                   </p>
+                  <Link
+                    href="/products"
+                    onClick={() => setDrawerOpen(false)}
+                    className="flex min-h-[44px] items-center justify-between rounded-token-md bg-subtle/60 px-3 py-2 text-sm font-semibold text-brand-primary"
+                  >
+                    <span>Browse All Appliances</span>
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
                   {activeCategories.map((cat) => (
                     <div key={cat.id} className="space-y-1">
                       <Link
-                        href={`#category-${cat.slug}`}
+                        href={`/categories/${cat.slug}`}
                         onClick={() => setDrawerOpen(false)}
                         className="flex min-h-[48px] items-center justify-between rounded-token-md px-2.5 py-2 text-sm font-semibold text-ink-primary hover:bg-subtle"
                       >
                         <span className="flex items-center gap-3">
                           {cat.imageUrl ? (
-                            <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-token-sm bg-product-stage p-1">
+                            <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-token-sm bg-product-stage">
                               <Image
                                 src={cat.imageUrl}
                                 alt=""
                                 fill
                                 sizes="36px"
-                                className="object-contain p-0.5"
+                                className="object-cover"
                               />
                             </span>
                           ) : (
@@ -176,7 +196,7 @@ export function StorefrontHeader({
                             .map((sub) => (
                               <Link
                                 key={sub.id}
-                                href={`#category-${cat.slug}`}
+                                href={`/categories/${cat.slug}?sub=${encodeURIComponent(sub.slug)}`}
                                 onClick={() => setDrawerOpen(false)}
                                 className="block py-1.5 text-sm text-ink-secondary hover:text-brand-primary"
                               >
@@ -189,12 +209,15 @@ export function StorefrontHeader({
                   ))}
                 </nav>
 
-                <div className="border-t border-line pt-4">
+                <div className="space-y-2 border-t border-line pt-4">
                   <Button asChild variant="outline" className="w-full justify-start">
-                    <Link
-                      href="#showroom-info"
-                      onClick={() => setDrawerOpen(false)}
-                    >
+                    <Link href="/wishlist" onClick={() => setDrawerOpen(false)}>
+                      <Heart className="h-4 w-4" aria-hidden="true" />
+                      <span>Saved Wishlist ({wishlistIds.length})</span>
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" className="w-full justify-start">
+                    <Link href="/support" onClick={() => setDrawerOpen(false)}>
                       <Store className="h-4 w-4" aria-hidden="true" />
                       <span>Showroom Information &amp; Support</span>
                     </Link>
@@ -207,12 +230,12 @@ export function StorefrontHeader({
           <BrandMark brand={brand} />
         </div>
 
-        {/* Desktop Prominent Search with Instant Category Suggestions */}
+        {/* Desktop Prominent Search */}
         <div className="relative hidden max-w-xl flex-1 md:block">
           <form
             role="search"
             aria-label="Search store catalog"
-            onSubmit={(e) => e.preventDefault()}
+            onSubmit={handleSearchSubmit}
           >
             <div className="relative flex w-full items-center">
               <Search
@@ -252,51 +275,58 @@ export function StorefrontHeader({
 
           {searchFocused && query.trim().length > 0 && (
             <div className="absolute top-full right-0 left-0 z-50 mt-1.5 overflow-hidden rounded-token-md border border-line bg-surface shadow-xl">
-              {searchMatches.length > 0 ? (
-                <ul className="divide-y divide-line">
-                  {searchMatches.map((cat) => (
-                    <li key={cat.id}>
-                      <Link
-                        href={`#category-${cat.slug}`}
-                        onClick={() => {
-                          setQuery("");
-                          setSearchFocused(false);
-                        }}
-                        className="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-subtle"
-                      >
-                        <div className="flex items-center gap-3">
-                          {cat.imageUrl && (
-                            <span className="relative h-9 w-9 overflow-hidden rounded-token-sm bg-product-stage">
-                              <Image
-                                src={cat.imageUrl}
-                                alt=""
-                                fill
-                                sizes="36px"
-                                className="object-contain p-1"
-                              />
-                            </span>
-                          )}
-                          <div>
-                            <p className="font-semibold text-ink-primary">
-                              {cat.name}
+              <ul className="divide-y divide-line">
+                <li>
+                  <button
+                    type="button"
+                    onMouseDown={() => {
+                      router.push(`/search?q=${encodeURIComponent(query.trim())}`);
+                      setSearchFocused(false);
+                    }}
+                    className="flex w-full items-center justify-between gap-2 bg-subtle/50 px-4 py-2.5 text-left text-sm font-semibold text-brand-primary hover:bg-subtle"
+                  >
+                    <span>Search catalogue for &ldquo;{query.trim()}&rdquo;</span>
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </li>
+                {searchMatches.map((cat) => (
+                  <li key={cat.id}>
+                    <Link
+                      href={`/categories/${cat.slug}`}
+                      onClick={() => {
+                        setQuery("");
+                        setSearchFocused(false);
+                      }}
+                      className="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-subtle"
+                    >
+                      <div className="flex items-center gap-3">
+                        {cat.imageUrl && (
+                          <span className="relative h-9 w-9 overflow-hidden rounded-token-sm bg-product-stage">
+                            <Image
+                              src={cat.imageUrl}
+                              alt=""
+                              fill
+                              sizes="36px"
+                              className="object-cover"
+                            />
+                          </span>
+                        )}
+                        <div>
+                          <p className="font-semibold text-ink-primary">
+                            {cat.name}
+                          </p>
+                          {cat.tagline && (
+                            <p className="text-xs text-ink-secondary">
+                              {cat.tagline}
                             </p>
-                            {cat.tagline && (
-                              <p className="text-xs text-ink-secondary">
-                                {cat.tagline}
-                              </p>
-                            )}
-                          </div>
+                          )}
                         </div>
-                        <ChevronRight className="h-4 w-4 text-ink-secondary" />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="px-4 py-3 text-sm text-ink-secondary">
-                  No matching category for &ldquo;{query}&rdquo;. Try refrigerators, AC, TV, fans, or coolers.
-                </p>
-              )}
+                      </div>
+                      <ChevronRight className="h-4 w-4 text-ink-secondary" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
         </div>
@@ -308,7 +338,7 @@ export function StorefrontHeader({
           </div>
 
           <Link
-            href="#bestsellers"
+            href="/wishlist"
             aria-label={`Saved items (${wishlistIds.length})`}
             className="relative hidden min-h-[44px] items-center gap-1.5 rounded-token-md px-3 text-sm font-semibold text-ink-primary transition-colors hover:bg-subtle sm:inline-flex"
           >
@@ -322,9 +352,11 @@ export function StorefrontHeader({
           </Link>
 
           <Button
+            type="button"
             variant="outline"
+            onClick={() => setCartDrawerOpen(true)}
             className="relative"
-            aria-label={`Cart with ${cartCount} items`}
+            aria-label={`Open cart with ${cartCount} items`}
           >
             <ShoppingCart className="h-5 w-5" aria-hidden="true" />
             <span className="hidden sm:inline">Cart</span>
@@ -341,7 +373,7 @@ export function StorefrontHeader({
           role="search"
           aria-label="Search store catalog"
           className="relative flex w-full items-center"
-          onSubmit={(e) => e.preventDefault()}
+          onSubmit={handleSearchSubmit}
         >
           <Search
             className="pointer-events-none absolute left-3.5 h-4 w-4 text-ink-secondary"
@@ -354,8 +386,16 @@ export function StorefrontHeader({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search refrigerators, ACs, TVs, fans..."
             aria-label="Search appliances"
-            className="min-h-[42px] pl-10 text-sm"
+            className="min-h-[42px] pr-20 pl-10 text-sm"
           />
+          <Button
+            type="submit"
+            size="sm"
+            variant="primary"
+            className="absolute right-1.5 min-h-[32px] px-3 text-xs"
+          >
+            Go
+          </Button>
         </form>
       </div>
 
@@ -366,14 +406,13 @@ export function StorefrontHeader({
         onMouseLeave={() => setOpenMegaId(null)}
       >
         <div className="mx-auto flex max-w-[1360px] items-center gap-1 px-6">
-          <button
-            type="button"
-            onClick={() => setDrawerOpen(true)}
+          <Link
+            href="/products"
             className="inline-flex min-h-[44px] items-center gap-2 border-r border-line pr-4 text-sm font-semibold text-brand-primary hover:opacity-80"
           >
             <LayoutGrid className="h-4 w-4" aria-hidden="true" />
-            <span>All Categories</span>
-          </button>
+            <span>All Appliances</span>
+          </Link>
 
           <div className="flex flex-1 items-center gap-1 overflow-x-auto pl-2">
             {inlineCategories.map((cat) => {
@@ -387,7 +426,7 @@ export function StorefrontHeader({
                   onMouseEnter={() => setOpenMegaId(hasSubs ? cat.id : null)}
                 >
                   <Link
-                    href={`#category-${cat.slug}`}
+                    href={`/categories/${cat.slug}`}
                     className={cn(
                       "inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-token-sm px-3 text-sm font-medium text-ink-primary transition-colors hover:bg-subtle hover:text-brand-primary",
                       isOpen && "bg-subtle text-brand-primary"
@@ -403,13 +442,13 @@ export function StorefrontHeader({
                     <div className="absolute top-full left-0 z-50 w-72 rounded-b-token-md border border-line bg-surface p-3 shadow-xl">
                       <div className="mb-2 flex items-center gap-3 border-b border-line pb-2.5">
                         {cat.imageUrl && (
-                          <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-token-sm bg-product-stage p-1">
+                          <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-token-sm bg-product-stage">
                             <Image
                               src={cat.imageUrl}
                               alt=""
                               fill
                               sizes="48px"
-                              className="object-contain p-1"
+                              className="object-cover"
                             />
                           </span>
                         )}
@@ -430,7 +469,7 @@ export function StorefrontHeader({
                           .map((sub) => (
                             <Link
                               key={sub.id}
-                              href={`#category-${cat.slug}`}
+                              href={`/categories/${cat.slug}?sub=${encodeURIComponent(sub.slug)}`}
                               onClick={() => setOpenMegaId(null)}
                               className="block rounded-token-sm px-2.5 py-2 text-sm text-ink-primary hover:bg-subtle hover:text-brand-primary"
                             >

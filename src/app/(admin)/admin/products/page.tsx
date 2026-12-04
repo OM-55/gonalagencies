@@ -1,0 +1,111 @@
+import type { Metadata } from "next";
+import { requireAdminSession } from "@/lib/auth/admin";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  ProductsManager,
+  type AdminProductRow,
+} from "@/components/admin/products-manager";
+
+export const metadata: Metadata = {
+  title: "Products | Admin",
+  robots: { index: false, follow: false },
+};
+
+export default async function AdminProductsPage() {
+  await requireAdminSession(["owner", "manager"]);
+  const supabase = await createSupabaseServerClient();
+
+  const [
+    { data: products },
+    { data: categories },
+    { data: subcategories },
+    { data: brands },
+  ] = await Promise.all([
+    supabase
+      .from("products")
+      .select(
+        `id, name, slug, brand_id, brand_name_snapshot, model_number, sku,
+         category_id, subcategory_id, selling_price, mrp, short_description,
+         description, warranty_summary, delivery_info, installation_info,
+         status, is_featured, is_bestseller, is_new_arrival, is_clearance,
+         product_images(url, alt_text, is_primary, sort_order),
+         product_specifications(spec_group, spec_key, spec_value, is_highlight, sort_order),
+         inventory(stock_qty)`
+      )
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("categories")
+      .select("id, name")
+      .order("sort_order", { ascending: true })
+      .order("name", { ascending: true }),
+    supabase
+      .from("subcategories")
+      .select("id, category_id, name")
+      .order("sort_order", { ascending: true }),
+    supabase
+      .from("brands")
+      .select("id, name")
+      .order("sort_order", { ascending: true })
+      .order("name", { ascending: true }),
+  ]);
+
+  const catNameById = new Map<string, string>(
+    (categories ?? []).map((c) => [c.id, c.name])
+  );
+
+  const rows: AdminProductRow[] = (products ?? []).map((p) => {
+    const invRel = Array.isArray(p.inventory) ? p.inventory[0] : p.inventory;
+    const sortedImgs = [...(p.product_images ?? [])].sort(
+      (a, b) => a.sort_order - b.sort_order
+    );
+    const sortedSpecs = [...(p.product_specifications ?? [])].sort(
+      (a, b) => a.sort_order - b.sort_order
+    );
+
+    return {
+      id: p.id,
+      name: p.name,
+      slug: p.slug,
+      brand_id: p.brand_id,
+      brand_name_snapshot: p.brand_name_snapshot,
+      model_number: p.model_number,
+      sku: p.sku,
+      category_id: p.category_id,
+      categoryName: catNameById.get(p.category_id) ?? "Category",
+      subcategory_id: p.subcategory_id,
+      selling_price: Number(p.selling_price),
+      mrp: Number(p.mrp),
+      stock_qty: invRel?.stock_qty ?? 0,
+      short_description: p.short_description,
+      description: p.description,
+      warranty_summary: p.warranty_summary,
+      delivery_info: p.delivery_info,
+      installation_info: p.installation_info,
+      status: p.status as AdminProductRow["status"],
+      is_featured: p.is_featured,
+      is_bestseller: p.is_bestseller,
+      is_new_arrival: p.is_new_arrival,
+      is_clearance: p.is_clearance,
+      images: sortedImgs.map((i) => ({
+        url: i.url,
+        altText: i.alt_text ?? "",
+        isPrimary: i.is_primary,
+      })),
+      specs: sortedSpecs.map((s) => ({
+        specGroup: s.spec_group,
+        specKey: s.spec_key,
+        specValue: s.spec_value,
+        isHighlight: s.is_highlight,
+      })),
+    };
+  });
+
+  return (
+    <ProductsManager
+      products={rows}
+      categories={categories ?? []}
+      subcategories={subcategories ?? []}
+      brands={brands ?? []}
+    />
+  );
+}

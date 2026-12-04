@@ -1,11 +1,14 @@
 import Link from "next/link";
 import {
+  AlertTriangle,
   ArrowRight,
-  Database,
   FolderTree,
+  Layers,
+  Package,
   Palette,
-  Store,
+  Tag,
 } from "lucide-react";
+import { getAdminCatalogMetrics } from "@/lib/catalog/server";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,109 +19,116 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-export default function AdminOverviewPage() {
+export default async function AdminOverviewPage() {
+  const metrics = await getAdminCatalogMetrics();
+
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="mx-auto max-w-6xl space-y-6">
       <div className="space-y-1">
         <h1 className="font-display text-2xl font-bold text-ink-primary">
           Store Control Room
         </h1>
         <p className="text-sm text-ink-secondary">
-          Design System &amp; Theme Studio foundation is active. Backend catalog,
-          authentication, and orders connect in Phase 3.
+          Live PostgreSQL catalogue overview. Manage departments, brands, real
+          products, and storefront branding below.
         </p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card className="flex flex-col justify-between">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-token-md bg-subtle text-brand-accent">
-                <Palette className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <Badge variant="success">Ready Now</Badge>
-            </div>
-            <CardTitle className="pt-2">Theme Studio</CardTitle>
-            <CardDescription>
-              Switch curated presets, edit Light and Dark brand colours
-              independently, audit WCAG contrast, and publish live with zero
-              flicker.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button asChild variant="accent" className="w-full sm:w-auto">
-              <Link href="/admin/theme-studio">
-                <span>Open Theme Studio</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
-
-        <Card className="flex flex-col justify-between">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-token-md bg-subtle text-ink-secondary">
-                <Store className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <Badge variant="subtle">Phase 3</Badge>
-            </div>
-            <CardTitle className="pt-2">Store Branding &amp; Banners</CardTitle>
-            <CardDescription>
-              Upload light/dark logos, favicon, showroom contact details,
-              working hours, and desktop/mobile homepage banners.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-ink-secondary">
-              Connected to Supabase Storage + PostgreSQL in Phase 3.
+      {/* Live Metrics Strip */}
+      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-6">
+        {[
+          { label: "Published Products", value: metrics.publishedProductsCount },
+          { label: "Draft Products", value: metrics.draftProductsCount },
+          { label: "Categories", value: metrics.categoriesCount },
+          { label: "Subcategories", value: metrics.subcategoriesCount },
+          { label: "Brands", value: metrics.brandsCount },
+          { label: "Low Stock", value: metrics.lowStockCount, warn: metrics.lowStockCount > 0 },
+        ].map((stat) => (
+          <Card key={stat.label} className="p-4">
+            <p className="text-xs font-medium text-ink-secondary">
+              {stat.label}
             </p>
-          </CardContent>
-        </Card>
-
-        <Card className="flex flex-col justify-between">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-token-md bg-subtle text-ink-secondary">
-                <FolderTree className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <Badge variant="subtle">Phase 3</Badge>
-            </div>
-            <CardTitle className="pt-2">
-              Dynamic Categories &amp; Catalog
-            </CardTitle>
-            <CardDescription>
-              Create, reorder, enable, or disable categories, subcategories,
-              appliance specifications, and inventory.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-ink-secondary">
-              Storefront navigation already consumes dynamic category arrays.
+            <p className="price-numeric mt-1 flex items-center gap-1.5 font-display text-2xl font-bold text-ink-primary">
+              <span>{stat.value}</span>
+              {stat.warn && (
+                <AlertTriangle
+                  className="h-4 w-4 text-status-warning"
+                  aria-hidden="true"
+                />
+              )}
             </p>
-          </CardContent>
-        </Card>
+          </Card>
+        ))}
+      </div>
 
-        <Card className="flex flex-col justify-between">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-token-md bg-subtle text-ink-secondary">
-                <Database className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <Badge variant="subtle">Phase 3</Badge>
-            </div>
-            <CardTitle className="pt-2">Supabase &amp; Auth (Mumbai)</CardTitle>
-            <CardDescription>
-              PostgreSQL schema in ap-south-1, admin RLS policies, customer
-              orders, and server-side cache tag revalidation.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-ink-secondary">
-              Vercel deployment region already pinned to Mumbai (bom1).
-            </p>
-          </CardContent>
-        </Card>
+      {/* Active Admin Modules */}
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {[
+          {
+            title: "Products & Catalogue",
+            description:
+              "Add, edit, duplicate, upload multi-photos, set technical specs, stock, and publish SKUs.",
+            href: "/admin/products",
+            cta: "Manage Products",
+            icon: Package,
+          },
+          {
+            title: "Categories",
+            description:
+              "Create, reorder, enable/disable top-level appliance categories with safe delete protection.",
+            href: "/admin/categories",
+            cta: "Manage Categories",
+            icon: FolderTree,
+          },
+          {
+            title: "Subcategories",
+            description:
+              "Define subcategories (Split AC, Front Load, Double Door) for mega-menus and filtering.",
+            href: "/admin/subcategories",
+            cta: "Manage Subcategories",
+            icon: Layers,
+          },
+          {
+            title: "Brands",
+            description:
+              "Manage electronics brands stocked at Gonal with optional logos and department focus.",
+            href: "/admin/brands",
+            cta: "Manage Brands",
+            icon: Tag,
+          },
+          {
+            title: "Theme Studio",
+            description:
+              "Switch presets, edit Light & Dark tokens independently, audit WCAG contrast, and publish globally.",
+            href: "/admin/theme-studio",
+            cta: "Open Theme Studio",
+            icon: Palette,
+          },
+        ].map((mod) => {
+          const Icon = mod.icon;
+          return (
+            <Card key={mod.title} className="flex flex-col justify-between">
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-token-md bg-subtle text-brand-accent">
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <Badge variant="success">Live</Badge>
+                </div>
+                <CardTitle className="pt-2">{mod.title}</CardTitle>
+                <CardDescription>{mod.description}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button asChild variant="outline" className="w-full justify-between">
+                  <Link href={mod.href}>
+                    <span>{mod.cta}</span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </Button>
+              </CardContent>
+            </Card>
+          );
+        })}
       </div>
     </div>
   );

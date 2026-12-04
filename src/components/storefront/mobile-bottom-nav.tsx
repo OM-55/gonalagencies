@@ -7,17 +7,13 @@ import { useStorefrontState } from "./storefront-state-provider";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
-  { label: "Home", href: "/#top", icon: Home },
-  { label: "Categories", href: "/#categories", icon: LayoutGrid },
-  { label: "Search", href: "/#mobile-search-input", icon: Search },
-  { label: "Cart", href: "/#bestsellers", icon: ShoppingCart, isCart: true },
-  { label: "Showroom", href: "/#showroom-info", icon: Store },
+  { label: "Home", href: "/", icon: Home },
+  { label: "Catalog", href: "/products", icon: LayoutGrid },
+  { label: "Search", href: "/search", icon: Search },
+  { label: "Cart", href: "/cart", icon: ShoppingCart, isCart: true },
+  { label: "Showroom", href: "/support", icon: Store },
 ] as const;
 
-/**
- * Fixed 5-item mobile bottom navigation bar.
- * Customer-focused tabs with explicit icon + text label and live cart counter.
- */
 export function MobileBottomNav() {
   const pathname = usePathname();
   const { cartCount } = useStorefrontState();
@@ -30,7 +26,10 @@ export function MobileBottomNav() {
       <ul className="grid h-16 grid-cols-5">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
-          const isActive = item.label === "Home" && pathname === "/";
+          const isActive =
+            item.href === "/"
+              ? pathname === "/"
+              : pathname.startsWith(item.href);
 
           return (
             <li key={item.label}>

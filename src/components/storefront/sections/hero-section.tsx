@@ -51,7 +51,7 @@ export function HeroSection({
                   {quickLinks.map((cat) => (
                     <Link
                       key={cat.id}
-                      href={`#category-${cat.slug}`}
+                      href={`/categories/${cat.slug}`}
                       className="rounded-full border border-line bg-canvas px-3 py-1 text-xs font-semibold text-ink-primary transition-colors hover:border-brand-primary hover:text-brand-primary"
                     >
                       {cat.name}

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   ExternalLink,
   FolderTree,
+  Layers,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -13,6 +14,7 @@ import {
   Palette,
   ShoppingBag,
   Store,
+  Tag,
 } from "lucide-react";
 import { signOutAdminAction } from "@/app/(admin-auth)/admin/login/actions";
 import { ColorModeToggle } from "@/components/theme/color-mode-toggle";
@@ -31,43 +33,24 @@ interface NavItem {
 }
 
 const ADMIN_NAV_ITEMS: readonly NavItem[] = [
-  {
-    label: "Overview",
-    href: "/admin",
-    icon: LayoutDashboard,
-    status: "ready",
-  },
-  {
-    label: "Theme Studio",
-    href: "/admin/theme-studio",
-    icon: Palette,
-    status: "ready",
-  },
-  {
-    label: "Store Branding & Banners",
-    href: "/admin",
-    icon: Store,
-    status: "upcoming",
-  },
-  {
-    label: "Categories & Subcategories",
-    href: "/admin",
-    icon: FolderTree,
-    status: "upcoming",
-  },
-  {
-    label: "Products & Inventory",
-    href: "/admin",
-    icon: Package,
-    status: "upcoming",
-  },
-  {
-    label: "Orders",
-    href: "/admin",
-    icon: ShoppingBag,
-    status: "upcoming",
-  },
+  { label: "Overview", href: "/admin", icon: LayoutDashboard, status: "ready" },
+  { label: "Products", href: "/admin/products", icon: Package, status: "ready" },
+  { label: "Categories", href: "/admin/categories", icon: FolderTree, status: "ready" },
+  { label: "Subcategories", href: "/admin/subcategories", icon: Layers, status: "ready" },
+  { label: "Brands", href: "/admin/brands", icon: Tag, status: "ready" },
+  { label: "Theme Studio", href: "/admin/theme-studio", icon: Palette, status: "ready" },
+  { label: "Orders & Inventory", href: "/admin", icon: ShoppingBag, status: "upcoming" },
+  { label: "Branding & Homepage", href: "/admin", icon: Store, status: "upcoming" },
 ];
+
+const ROUTE_TITLES: Record<string, string> = {
+  "/admin": "Admin Overview",
+  "/admin/products": "Products & Catalogue",
+  "/admin/categories": "Categories",
+  "/admin/subcategories": "Subcategories",
+  "/admin/brands": "Brands",
+  "/admin/theme-studio": "Theme Studio",
+};
 
 function SidebarLinks({
   pathname,
@@ -99,7 +82,7 @@ function SidebarLinks({
                 <span className="truncate">{item.label}</span>
               </span>
               <Badge variant="subtle" className="px-1.5 text-[10px]">
-                Next
+                M5–M6
               </Badge>
             </div>
           );
@@ -126,10 +109,6 @@ function SidebarLinks({
   );
 }
 
-/**
- * Isolated Admin Control Room Shell.
- * Applies `.admin-theme` so custom storefront colours never reduce admin readability.
- */
 export function AdminShell({
   children,
   adminEmail,
@@ -144,9 +123,14 @@ export function AdminShell({
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = React.useState(false);
 
+  const pageTitle =
+    ROUTE_TITLES[pathname] ??
+    (pathname.startsWith("/admin/products")
+      ? "Products & Catalogue"
+      : "Admin Control Room");
+
   return (
     <div className="admin-theme flex min-h-dvh bg-canvas text-ink-primary">
-      {/* Desktop Sidebar */}
       <aside className="hidden w-64 shrink-0 flex-col border-r border-line bg-surface lg:flex">
         <div className="flex h-16 items-center justify-between border-b border-line px-5">
           <Link href="/admin" className="flex items-center gap-2.5">
@@ -174,7 +158,7 @@ export function AdminShell({
               <p className="truncate text-xs font-semibold text-ink-primary">
                 {adminName || adminEmail}
               </p>
-              <Badge variant="primary" className="uppercase text-[10px]">
+              <Badge variant="primary" className="text-[10px] uppercase">
                 {primaryRole}
               </Badge>
             </div>
@@ -197,7 +181,6 @@ export function AdminShell({
         </div>
       </aside>
 
-      {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-line bg-surface px-4 lg:px-6">
           <div className="flex items-center gap-2.5">
@@ -225,7 +208,7 @@ export function AdminShell({
                       <span className="truncate text-xs font-semibold text-ink-primary">
                         {adminEmail}
                       </span>
-                      <Badge variant="primary" className="uppercase text-[10px]">
+                      <Badge variant="primary" className="text-[10px] uppercase">
                         {primaryRole}
                       </Badge>
                     </div>
@@ -246,9 +229,7 @@ export function AdminShell({
             </Sheet>
 
             <span className="font-display text-base font-semibold text-ink-primary">
-              {pathname.includes("theme-studio")
-                ? "Theme Studio"
-                : "Admin Overview"}
+              {pageTitle}
             </span>
           </div>
 
