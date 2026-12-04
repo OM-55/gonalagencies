@@ -1,6 +1,8 @@
 -- ============================================================================
 -- GONAL E-COMMERCE PLATFORM — INITIAL PRODUCTION SCHEMA (PostgreSQL / Supabase)
 -- Recommended Supabase Region: ap-south-1 (Mumbai)
+-- All tables enable Row Level Security immediately; policies are applied in
+-- 202612020002_rls_and_storage.sql.
 -- ============================================================================
 
 create extension if not exists "pgcrypto";
@@ -30,7 +32,9 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
-create trigger trg_profiles_updated_at
+alter table public.profiles enable row level security;
+
+create or replace trigger trg_profiles_updated_at
   before update on public.profiles
   for each row execute function public.set_updated_at();
 
@@ -42,6 +46,8 @@ create table if not exists public.roles (
   created_at timestamptz not null default now()
 );
 
+alter table public.roles enable row level security;
+
 create table if not exists public.user_roles (
   user_id uuid not null references public.profiles(id) on delete cascade,
   role_id uuid not null references public.roles(id) on delete restrict,
@@ -49,6 +55,8 @@ create table if not exists public.user_roles (
   created_at timestamptz not null default now(),
   primary key (user_id, role_id)
 );
+
+alter table public.user_roles enable row level security;
 
 create index if not exists idx_user_roles_user_id on public.user_roles(user_id);
 
@@ -90,8 +98,7 @@ begin
 end;
 $$;
 
-drop trigger if exists on_auth_user_created on auth.users;
-create trigger on_auth_user_created
+create or replace trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_auth_user();
 
@@ -112,9 +119,11 @@ create table if not exists public.categories (
   updated_at timestamptz not null default now()
 );
 
+alter table public.categories enable row level security;
+
 create index if not exists idx_categories_active_sort on public.categories(is_active, sort_order);
 
-create trigger trg_categories_updated_at
+create or replace trigger trg_categories_updated_at
   before update on public.categories
   for each row execute function public.set_updated_at();
 
@@ -130,9 +139,11 @@ create table if not exists public.subcategories (
   updated_at timestamptz not null default now()
 );
 
+alter table public.subcategories enable row level security;
+
 create index if not exists idx_subcategories_category_id on public.subcategories(category_id, is_active, sort_order);
 
-create trigger trg_subcategories_updated_at
+create or replace trigger trg_subcategories_updated_at
   before update on public.subcategories
   for each row execute function public.set_updated_at();
 
@@ -149,9 +160,11 @@ create table if not exists public.brands (
   updated_at timestamptz not null default now()
 );
 
+alter table public.brands enable row level security;
+
 create index if not exists idx_brands_active_sort on public.brands(is_active, sort_order);
 
-create trigger trg_brands_updated_at
+create or replace trigger trg_brands_updated_at
   before update on public.brands
   for each row execute function public.set_updated_at();
 
@@ -191,6 +204,8 @@ create table if not exists public.products (
   updated_at timestamptz not null default now()
 );
 
+alter table public.products enable row level security;
+
 create index if not exists idx_products_status_category on public.products(status, category_id);
 create index if not exists idx_products_subcategory on public.products(subcategory_id);
 create index if not exists idx_products_brand on public.products(brand_id);
@@ -198,7 +213,7 @@ create index if not exists idx_products_flags on public.products(status, is_feat
 create index if not exists idx_products_price on public.products(selling_price);
 create index if not exists idx_products_search_vector on public.products using gin(search_vector);
 
-create trigger trg_products_updated_at
+create or replace trigger trg_products_updated_at
   before update on public.products
   for each row execute function public.set_updated_at();
 
@@ -211,6 +226,8 @@ create table if not exists public.product_images (
   is_primary boolean not null default false,
   created_at timestamptz not null default now()
 );
+
+alter table public.product_images enable row level security;
 
 create index if not exists idx_product_images_product on public.product_images(product_id, sort_order);
 
@@ -225,6 +242,8 @@ create table if not exists public.product_specifications (
   created_at timestamptz not null default now()
 );
 
+alter table public.product_specifications enable row level security;
+
 create index if not exists idx_product_specs_product on public.product_specifications(product_id, sort_order);
 
 create table if not exists public.inventory (
@@ -237,7 +256,9 @@ create table if not exists public.inventory (
   updated_at timestamptz not null default now()
 );
 
-create trigger trg_inventory_updated_at
+alter table public.inventory enable row level security;
+
+create or replace trigger trg_inventory_updated_at
   before update on public.inventory
   for each row execute function public.set_updated_at();
 
@@ -250,6 +271,8 @@ create table if not exists public.inventory_movements (
   actor_id uuid references public.profiles(id) on delete set null,
   created_at timestamptz not null default now()
 );
+
+alter table public.inventory_movements enable row level security;
 
 create index if not exists idx_inventory_movements_product on public.inventory_movements(product_id, created_at desc);
 
@@ -268,8 +291,7 @@ begin
 end;
 $$;
 
-drop trigger if exists on_product_created_inventory on public.products;
-create trigger on_product_created_inventory
+create or replace trigger on_product_created_inventory
   after insert on public.products
   for each row execute function public.handle_new_product_inventory();
 
@@ -283,7 +305,9 @@ create table if not exists public.carts (
   updated_at timestamptz not null default now()
 );
 
-create trigger trg_carts_updated_at
+alter table public.carts enable row level security;
+
+create or replace trigger trg_carts_updated_at
   before update on public.carts
   for each row execute function public.set_updated_at();
 
@@ -297,9 +321,11 @@ create table if not exists public.cart_items (
   unique (cart_id, product_id)
 );
 
+alter table public.cart_items enable row level security;
+
 create index if not exists idx_cart_items_cart on public.cart_items(cart_id);
 
-create trigger trg_cart_items_updated_at
+create or replace trigger trg_cart_items_updated_at
   before update on public.cart_items
   for each row execute function public.set_updated_at();
 
@@ -309,6 +335,8 @@ create table if not exists public.wishlists (
   created_at timestamptz not null default now(),
   primary key (user_id, product_id)
 );
+
+alter table public.wishlists enable row level security;
 
 create table if not exists public.addresses (
   id uuid primary key default gen_random_uuid(),
@@ -327,9 +355,11 @@ create table if not exists public.addresses (
   updated_at timestamptz not null default now()
 );
 
+alter table public.addresses enable row level security;
+
 create index if not exists idx_addresses_user on public.addresses(user_id);
 
-create trigger trg_addresses_updated_at
+create or replace trigger trg_addresses_updated_at
   before update on public.addresses
   for each row execute function public.set_updated_at();
 
@@ -353,7 +383,9 @@ create table if not exists public.coupons (
   updated_at timestamptz not null default now()
 );
 
-create trigger trg_coupons_updated_at
+alter table public.coupons enable row level security;
+
+create or replace trigger trg_coupons_updated_at
   before update on public.coupons
   for each row execute function public.set_updated_at();
 
@@ -395,10 +427,12 @@ create table if not exists public.orders (
   updated_at timestamptz not null default now()
 );
 
+alter table public.orders enable row level security;
+
 create index if not exists idx_orders_user on public.orders(user_id, created_at desc);
 create index if not exists idx_orders_status on public.orders(order_status, created_at desc);
 
-create trigger trg_orders_updated_at
+create or replace trigger trg_orders_updated_at
   before update on public.orders
   for each row execute function public.set_updated_at();
 
@@ -416,6 +450,8 @@ create table if not exists public.order_items (
   created_at timestamptz not null default now()
 );
 
+alter table public.order_items enable row level security;
+
 create index if not exists idx_order_items_order on public.order_items(order_id);
 
 create table if not exists public.order_status_history (
@@ -427,6 +463,8 @@ create table if not exists public.order_status_history (
   actor_id uuid references public.profiles(id) on delete set null,
   created_at timestamptz not null default now()
 );
+
+alter table public.order_status_history enable row level security;
 
 create index if not exists idx_order_status_history_order on public.order_status_history(order_id, created_at desc);
 
@@ -447,9 +485,11 @@ create table if not exists public.payments (
   updated_at timestamptz not null default now()
 );
 
+alter table public.payments enable row level security;
+
 create index if not exists idx_payments_order on public.payments(order_id);
 
-create trigger trg_payments_updated_at
+create or replace trigger trg_payments_updated_at
   before update on public.payments
   for each row execute function public.set_updated_at();
 
@@ -477,7 +517,9 @@ create table if not exists public.store_settings (
   updated_at timestamptz not null default now()
 );
 
-create trigger trg_store_settings_updated_at
+alter table public.store_settings enable row level security;
+
+create or replace trigger trg_store_settings_updated_at
   before update on public.store_settings
   for each row execute function public.set_updated_at();
 
@@ -505,9 +547,11 @@ create table if not exists public.banners (
   updated_at timestamptz not null default now()
 );
 
+alter table public.banners enable row level security;
+
 create index if not exists idx_banners_placement_active on public.banners(placement, is_active, sort_order);
 
-create trigger trg_banners_updated_at
+create or replace trigger trg_banners_updated_at
   before update on public.banners
   for each row execute function public.set_updated_at();
 
@@ -521,7 +565,9 @@ create table if not exists public.homepage_sections (
   updated_at timestamptz not null default now()
 );
 
-create trigger trg_homepage_sections_updated_at
+alter table public.homepage_sections enable row level security;
+
+create or replace trigger trg_homepage_sections_updated_at
   before update on public.homepage_sections
   for each row execute function public.set_updated_at();
 
@@ -548,6 +594,8 @@ create table if not exists public.audit_logs (
   after_data jsonb,
   created_at timestamptz not null default now()
 );
+
+alter table public.audit_logs enable row level security;
 
 create index if not exists idx_audit_logs_created on public.audit_logs(created_at desc);
 create index if not exists idx_audit_logs_entity on public.audit_logs(entity_type, entity_id);
