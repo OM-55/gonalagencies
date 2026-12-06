@@ -296,6 +296,7 @@ export function BrandsManager({ brands }: { brands: AdminBrandRow[] }) {
                       variant="outline"
                       disabled={isPending}
                       onClick={() => handleDelete(brand)}
+                      aria-label={`Delete ${brand.name}`}
                       className="text-status-danger hover:bg-status-danger-bg"
                     >
                       <Trash2 className="h-3.5 w-3.5" />

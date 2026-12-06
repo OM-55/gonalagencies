@@ -278,6 +278,7 @@ export function SubcategoriesManager({
                       variant="outline"
                       disabled={isPending}
                       onClick={() => handleDelete(sub)}
+                      aria-label={`Delete ${sub.name}`}
                       className="text-status-danger hover:bg-status-danger-bg"
                     >
                       <Trash2 className="h-3.5 w-3.5" />

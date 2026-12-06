@@ -937,7 +937,11 @@ export function ProductsManager({
                   <span className="text-ink-secondary">({m.reason})</span>
                 </div>
                 <span className="price-numeric text-ink-secondary">
-                  {new Date(m.createdAt).toLocaleString("en-IN")}
+                  {new Intl.DateTimeFormat("en-IN", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                    timeZone: "Asia/Kolkata",
+                  }).format(new Date(m.createdAt))}
                 </span>
               </div>
             ))
