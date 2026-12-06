@@ -11,9 +11,11 @@ import {
   Globe,
   Heart,
   LayoutGrid,
+  Loader2,
   MapPin,
   Menu,
   Phone,
+  Scale,
   Search,
   ShoppingCart,
   Store,
@@ -27,9 +29,29 @@ import { ColorModeToggle } from "@/components/theme/color-mode-toggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { cn } from "@/lib/utils";
+import { cn, formatINR } from "@/lib/utils";
 
 const MAX_INLINE_DESKTOP_CATEGORIES = 7;
+
+interface SuggestedProduct {
+  id: string;
+  slug: string;
+  title: string;
+  brandName: string;
+  categoryName: string;
+  offerPrice: number | null;
+  mrp: number | null;
+  imageUrl: string | null;
+  inStock: boolean;
+}
+
+interface SuggestedCategory {
+  id: string;
+  name: string;
+  slug: string;
+  tagline?: string | null;
+  imageUrl?: string | null;
+}
 
 export function StorefrontHeader({
   brand,
@@ -39,7 +61,8 @@ export function StorefrontHeader({
   categories: readonly CategoryNavItem[];
 }) {
   const router = useRouter();
-  const { cartCount, wishlistIds, setCartDrawerOpen } = useStorefrontState();
+  const { cartCount, wishlistIds, compareIds, setCartDrawerOpen } =
+    useStorefrontState();
   const activeCategories = React.useMemo(
     () => categories.filter((c) => c.isActive),
     [categories]
@@ -54,28 +77,219 @@ export function StorefrontHeader({
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [searchFocused, setSearchFocused] = React.useState(false);
+  const [mobileSearchFocused, setMobileSearchFocused] = React.useState(false);
+  const [suggestedProducts, setSuggestedProducts] = React.useState<
+    SuggestedProduct[]
+  >([]);
+  const [suggestedCategories, setSuggestedCategories] = React.useState<
+    SuggestedCategory[]
+  >([]);
+  const [isSearching, setIsSearching] = React.useState(false);
 
-  const searchMatches = React.useMemo(() => {
+  const localCategoryMatches = React.useMemo(() => {
     const trimmed = query.trim().toLowerCase();
     if (!trimmed) return [];
-    return activeCategories.filter(
-      (cat) =>
-        cat.name.toLowerCase().includes(trimmed) ||
-        (cat.tagline?.toLowerCase().includes(trimmed) ?? false) ||
-        cat.subcategories.some((s) => s.name.toLowerCase().includes(trimmed))
-    );
+    return activeCategories
+      .filter(
+        (cat) =>
+          cat.name.toLowerCase().includes(trimmed) ||
+          (cat.tagline?.toLowerCase().includes(trimmed) ?? false) ||
+          cat.subcategories.some((s) => s.name.toLowerCase().includes(trimmed))
+      )
+      .slice(0, 4)
+      .map((cat) => ({
+        id: cat.id,
+        name: cat.name,
+        slug: cat.slug,
+        tagline: cat.tagline,
+        imageUrl: cat.imageUrl,
+      }));
   }, [activeCategories, query]);
+
+  React.useEffect(() => {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      setSuggestedProducts([]);
+      setSuggestedCategories([]);
+      setIsSearching(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setIsSearching(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/search/suggestions?q=${encodeURIComponent(trimmed)}`,
+          { signal: controller.signal }
+        );
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          products?: SuggestedProduct[];
+          categories?: SuggestedCategory[];
+        };
+        setSuggestedProducts(data.products ?? []);
+        setSuggestedCategories(data.categories ?? []);
+      } catch (err) {
+        if ((err as { name?: string })?.name !== "AbortError") {
+          setSuggestedProducts([]);
+        }
+      } finally {
+        setIsSearching(false);
+      }
+    }, 220);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
+
+  const effectiveCategories =
+    suggestedCategories.length > 0 ? suggestedCategories : localCategoryMatches;
+
+  const compareHref =
+    compareIds.length > 0
+      ? `/compare?ids=${encodeURIComponent(compareIds.join(","))}`
+      : "/compare";
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = query.trim();
     setSearchFocused(false);
+    setMobileSearchFocused(false);
     if (trimmed) {
       router.push(`/search?q=${encodeURIComponent(trimmed)}`);
     } else {
       router.push("/search");
     }
   };
+
+  const renderSuggestionsDropdown = (closeMenu: () => void) => (
+    <div className="absolute top-full right-0 left-0 z-50 mt-1.5 max-h-[420px] overflow-y-auto rounded-token-md border border-line bg-surface shadow-xl">
+      <ul className="divide-y divide-line">
+        <li>
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              router.push(`/search?q=${encodeURIComponent(query.trim())}`);
+              closeMenu();
+            }}
+            className="flex w-full items-center justify-between gap-2 bg-subtle/60 px-4 py-2.5 text-left text-sm font-semibold text-brand-primary hover:bg-subtle"
+          >
+            <span className="flex items-center gap-2 truncate">
+              {isSearching ? (
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+              ) : (
+                <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+              )}
+              <span className="truncate">
+                Search catalogue for &ldquo;{query.trim()}&rdquo;
+              </span>
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+          </button>
+        </li>
+
+        {suggestedProducts.length > 0 && (
+          <li className="bg-subtle/30 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
+            Matching Appliances
+          </li>
+        )}
+        {suggestedProducts.map((item) => (
+          <li key={item.id}>
+            <Link
+              href={`/products/${item.slug}`}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                setQuery("");
+                closeMenu();
+                router.push(`/products/${item.slug}`);
+              }}
+              className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm hover:bg-subtle"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                {item.imageUrl ? (
+                  <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-token-sm border border-line bg-product-stage">
+                    <Image
+                      src={item.imageUrl}
+                      alt=""
+                      fill
+                      sizes="40px"
+                      className="object-cover"
+                    />
+                  </span>
+                ) : (
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-token-sm border border-line bg-product-stage text-xs font-semibold text-ink-secondary">
+                    IMG
+                  </span>
+                )}
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-ink-primary">
+                    {item.title}
+                  </p>
+                  <p className="truncate text-xs text-ink-secondary">
+                    {item.brandName} · {item.categoryName}
+                  </p>
+                </div>
+              </div>
+              {item.offerPrice !== null && (
+                <span className="price-numeric shrink-0 text-sm font-bold text-ink-primary">
+                  {formatINR(item.offerPrice)}
+                </span>
+              )}
+            </Link>
+          </li>
+        ))}
+
+        {effectiveCategories.length > 0 && (
+          <li className="bg-subtle/30 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
+            Departments
+          </li>
+        )}
+        {effectiveCategories.map((cat) => (
+          <li key={cat.id}>
+            <Link
+              href={`/categories/${cat.slug}`}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                setQuery("");
+                closeMenu();
+                router.push(`/categories/${cat.slug}`);
+              }}
+              className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm hover:bg-subtle"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                {cat.imageUrl && (
+                  <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-token-sm bg-product-stage">
+                    <Image
+                      src={cat.imageUrl}
+                      alt=""
+                      fill
+                      sizes="36px"
+                      className="object-cover"
+                    />
+                  </span>
+                )}
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-ink-primary">
+                    {cat.name}
+                  </p>
+                  {cat.tagline && (
+                    <p className="truncate text-xs text-ink-secondary">
+                      {cat.tagline}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 shrink-0 text-ink-secondary" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur-md">
@@ -211,6 +425,12 @@ export function StorefrontHeader({
 
                 <div className="space-y-2 border-t border-line pt-4">
                   <Button asChild variant="outline" className="w-full justify-start">
+                    <Link href={compareHref} onClick={() => setDrawerOpen(false)}>
+                      <Scale className="h-4 w-4" aria-hidden="true" />
+                      <span>Compare Appliances ({compareIds.length}/3)</span>
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" className="w-full justify-start">
                     <Link href="/wishlist" onClick={() => setDrawerOpen(false)}>
                       <Heart className="h-4 w-4" aria-hidden="true" />
                       <span>Saved Wishlist ({wishlistIds.length})</span>
@@ -273,62 +493,9 @@ export function StorefrontHeader({
             </div>
           </form>
 
-          {searchFocused && query.trim().length > 0 && (
-            <div className="absolute top-full right-0 left-0 z-50 mt-1.5 overflow-hidden rounded-token-md border border-line bg-surface shadow-xl">
-              <ul className="divide-y divide-line">
-                <li>
-                  <button
-                    type="button"
-                    onMouseDown={() => {
-                      router.push(`/search?q=${encodeURIComponent(query.trim())}`);
-                      setSearchFocused(false);
-                    }}
-                    className="flex w-full items-center justify-between gap-2 bg-subtle/50 px-4 py-2.5 text-left text-sm font-semibold text-brand-primary hover:bg-subtle"
-                  >
-                    <span>Search catalogue for &ldquo;{query.trim()}&rdquo;</span>
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                </li>
-                {searchMatches.map((cat) => (
-                  <li key={cat.id}>
-                    <Link
-                      href={`/categories/${cat.slug}`}
-                      onClick={() => {
-                        setQuery("");
-                        setSearchFocused(false);
-                      }}
-                      className="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-subtle"
-                    >
-                      <div className="flex items-center gap-3">
-                        {cat.imageUrl && (
-                          <span className="relative h-9 w-9 overflow-hidden rounded-token-sm bg-product-stage">
-                            <Image
-                              src={cat.imageUrl}
-                              alt=""
-                              fill
-                              sizes="36px"
-                              className="object-cover"
-                            />
-                          </span>
-                        )}
-                        <div>
-                          <p className="font-semibold text-ink-primary">
-                            {cat.name}
-                          </p>
-                          {cat.tagline && (
-                            <p className="text-xs text-ink-secondary">
-                              {cat.tagline}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                      <ChevronRight className="h-4 w-4 text-ink-secondary" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          {searchFocused &&
+            query.trim().length > 0 &&
+            renderSuggestionsDropdown(() => setSearchFocused(false))}
         </div>
 
         {/* Action Cluster */}
@@ -336,6 +503,20 @@ export function StorefrontHeader({
           <div className="md:hidden">
             <ColorModeToggle compact />
           </div>
+
+          <Link
+            href={compareHref}
+            aria-label={`Compare appliances (${compareIds.length} selected)`}
+            className="relative hidden min-h-[44px] items-center gap-1.5 rounded-token-md px-3 text-sm font-semibold text-ink-primary transition-colors hover:bg-subtle md:inline-flex"
+          >
+            <Scale className="h-5 w-5" aria-hidden="true" />
+            <span className="hidden xl:inline">Compare</span>
+            {compareIds.length > 0 && (
+              <span className="price-numeric inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-primary px-1.5 text-xs font-bold text-brand-primary-fg">
+                {compareIds.length}
+              </span>
+            )}
+          </Link>
 
           <Link
             href="/wishlist"
@@ -368,7 +549,7 @@ export function StorefrontHeader({
       </div>
 
       {/* Mobile Persistent Search Bar */}
-      <div className="border-t border-line px-4 py-2 md:hidden">
+      <div className="relative border-t border-line px-4 py-2 md:hidden">
         <form
           role="search"
           aria-label="Search store catalog"
@@ -384,6 +565,8 @@ export function StorefrontHeader({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onFocus={() => setMobileSearchFocused(true)}
+            onBlur={() => setTimeout(() => setMobileSearchFocused(false), 180)}
             placeholder="Search refrigerators, ACs, TVs, fans..."
             aria-label="Search appliances"
             className="min-h-[42px] pr-20 pl-10 text-sm"
@@ -397,6 +580,11 @@ export function StorefrontHeader({
             Go
           </Button>
         </form>
+        {mobileSearchFocused && query.trim().length > 0 && (
+          <div className="relative">
+            {renderSuggestionsDropdown(() => setMobileSearchFocused(false))}
+          </div>
+        )}
       </div>
 
       {/* Tier 3: Desktop Dynamic Category Navigation Bar */}

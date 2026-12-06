@@ -2,8 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
-import { getPublicCategories, getPublishedProducts } from "@/lib/catalog/server";
-import { ProductGridClient } from "@/components/storefront/product-grid-client";
+import {
+  getPublicBrands,
+  getPublicCategories,
+  queryPublishedCatalogue,
+} from "@/lib/catalog/server";
+import { parseCatalogueSearchParams } from "@/lib/catalog/params";
+import { CatalogueBrowser } from "@/components/storefront/catalogue-browser";
+import { cn } from "@/lib/utils";
 
 export async function generateMetadata({
   params,
@@ -15,18 +21,25 @@ export async function generateMetadata({
   const category = categories.find((c) => c.slug === slug);
   return {
     title: category ? category.name : "Category",
+    description: category?.tagline ?? undefined,
   };
 }
 
 export default async function CategoryDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { slug } = await params;
-  const [categories, allProducts] = await Promise.all([
+  const [{ slug }, rawParams] = await Promise.all([params, searchParams]);
+  const parsed = parseCatalogueSearchParams(rawParams);
+  const activeFilters = { ...parsed, category: slug };
+
+  const [categories, brands, catalogue] = await Promise.all([
     getPublicCategories(),
-    getPublishedProducts(),
+    getPublicBrands(),
+    queryPublishedCatalogue(activeFilters),
   ]);
 
   const category = categories.find((c) => c.slug === slug);
@@ -34,9 +47,7 @@ export default async function CategoryDetailPage({
     notFound();
   }
 
-  const categoryProducts = allProducts.filter(
-    (product) => product.categorySlug === category.slug
-  );
+  const activeSubcategories = category.subcategories.filter((s) => s.isActive);
 
   return (
     <div className="mx-auto max-w-[1360px] space-y-8 px-4 py-8 sm:py-10 lg:px-6">
@@ -48,11 +59,11 @@ export default async function CategoryDetailPage({
           <Link href="/" className="hover:text-brand-primary">
             Home
           </Link>
-          <ChevronRight className="h-3.5 w-3.5" />
+          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
           <Link href="/products" className="hover:text-brand-primary">
             Appliances
           </Link>
-          <ChevronRight className="h-3.5 w-3.5" />
+          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="font-semibold text-ink-primary">{category.name}</span>
         </nav>
 
@@ -65,22 +76,46 @@ export default async function CategoryDetailPage({
           </p>
         )}
 
-        {category.subcategories.length > 0 && (
+        {/* Clickable Subcategory Filter Pills */}
+        {activeSubcategories.length > 0 && (
           <div className="flex flex-wrap gap-2 pt-2">
-            {category.subcategories.map((sub) => (
-              <span
+            <Link
+              href={`/categories/${category.slug}`}
+              className={cn(
+                "rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors",
+                !activeFilters.sub
+                  ? "bg-brand-primary text-brand-primary-fg"
+                  : "border border-line bg-surface text-ink-primary hover:border-brand-primary hover:text-brand-primary"
+              )}
+            >
+              All {category.name}
+            </Link>
+            {activeSubcategories.map((sub) => (
+              <Link
                 key={sub.id}
-                className="rounded-full border border-line bg-surface px-3.5 py-1 text-xs font-semibold text-ink-primary"
+                href={`/categories/${category.slug}?sub=${encodeURIComponent(sub.slug)}`}
+                className={cn(
+                  "rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors",
+                  activeFilters.sub === sub.slug
+                    ? "bg-brand-primary text-brand-primary-fg"
+                    : "border border-line bg-surface text-ink-primary hover:border-brand-primary hover:text-brand-primary"
+                )}
               >
                 {sub.name}
-              </span>
+              </Link>
             ))}
           </div>
         )}
       </div>
 
-      <ProductGridClient
-        products={categoryProducts}
+      <CatalogueBrowser
+        basePath={`/categories/${category.slug}`}
+        lockedCategorySlug={category.slug}
+        categories={categories}
+        brands={brands}
+        products={catalogue.products}
+        activeFilters={activeFilters}
+        priceBounds={catalogue.priceBounds}
         emptyTitle={`No ${category.name} published online yet`}
         emptyDescription={`Models in ${category.name} are being added from our showroom inventory. Contact Gonal showroom directly for current stock and in-store prices.`}
       />

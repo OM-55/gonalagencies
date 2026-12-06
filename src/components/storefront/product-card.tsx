@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import Image from "next/image";
-import { Eye, Heart, ImageIcon, ShoppingCart } from "lucide-react";
+import Link from "next/link";
+import { Eye, Heart, ImageIcon, Scale, ShoppingCart } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { ProductCardData } from "@/lib/config/store";
@@ -12,23 +13,21 @@ interface ProductCardProps {
   product: ProductCardData;
   layout?: "grid" | "list";
   wishlisted?: boolean;
+  comparing?: boolean;
   onToggleWishlist?: (product: ProductCardData) => void;
+  onToggleCompare?: (product: ProductCardData) => void;
   onQuickView?: (product: ProductCardData) => void;
   onAddToCart?: (product: ProductCardData) => void;
   className?: string;
 }
 
-/**
- * Production Gonal Product Card:
- * High-clarity retail card supporting real pricing, original MRP, auto-calculated discount %,
- * availability status, product badges, wishlist, quick view, and add to cart.
- * Never invents prices or discounts when offerPrice is null.
- */
 export function ProductCard({
   product,
   layout = "grid",
   wishlisted = false,
+  comparing = false,
   onToggleWishlist,
+  onToggleCompare,
   onQuickView,
   onAddToCart,
   className,
@@ -45,6 +44,7 @@ export function ProductCard({
       ? product.mrp - product.offerPrice
       : 0;
   const primaryBadge = product.badges?.[0] ?? null;
+  const hasDetailPage = !product.isDemoFixture && Boolean(product.slug);
 
   if (layout === "list") {
     return (
@@ -55,34 +55,56 @@ export function ProductCard({
         )}
       >
         {/* Product Image Stage */}
-        <button
-          type="button"
-          onClick={() => onQuickView?.(product)}
-          aria-label={`Quick view ${product.title}`}
-          className="relative h-28 w-28 shrink-0 overflow-hidden rounded-token-md bg-product-stage p-2.5 text-left sm:h-32 sm:w-32"
-        >
-          {discountPercent > 0 && (
-            <Badge
-              variant="success"
-              className="absolute top-1.5 left-1.5 z-10 px-1.5 py-0.5 text-[11px]"
-            >
-              {discountPercent}% OFF
-            </Badge>
-          )}
-          {product.imageUrl ? (
-            <Image
-              src={product.imageUrl}
-              alt={product.title}
-              fill
-              sizes="128px"
-              className="object-cover transition-transform duration-300 group-hover:scale-105"
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center text-slate-400">
-              <ImageIcon className="h-8 w-8" aria-hidden="true" />
-            </div>
-          )}
-        </button>
+        {hasDetailPage ? (
+          <Link
+            href={`/products/${product.slug}`}
+            aria-label={product.title}
+            className="relative h-28 w-28 shrink-0 overflow-hidden rounded-token-md bg-product-stage sm:h-32 sm:w-32"
+          >
+            {discountPercent > 0 && (
+              <Badge
+                variant="success"
+                className="absolute top-1.5 left-1.5 z-10 px-1.5 py-0.5 text-[11px]"
+              >
+                {discountPercent}% OFF
+              </Badge>
+            )}
+            {product.imageUrl ? (
+              <Image
+                src={product.imageUrl}
+                alt={product.title}
+                fill
+                sizes="128px"
+                className="object-cover transition-transform duration-300 group-hover:scale-105"
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center text-slate-400">
+                <ImageIcon className="h-8 w-8" aria-hidden="true" />
+              </div>
+            )}
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onQuickView?.(product)}
+            aria-label={`Quick view ${product.title}`}
+            className="relative h-28 w-28 shrink-0 overflow-hidden rounded-token-md bg-product-stage text-left sm:h-32 sm:w-32"
+          >
+            {product.imageUrl ? (
+              <Image
+                src={product.imageUrl}
+                alt={product.title}
+                fill
+                sizes="128px"
+                className="object-cover transition-transform duration-300 group-hover:scale-105"
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center text-slate-400">
+                <ImageIcon className="h-8 w-8" aria-hidden="true" />
+              </div>
+            )}
+          </button>
+        )}
 
         {/* Details */}
         <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
@@ -91,35 +113,66 @@ export function ProductCard({
               <span className="truncate text-xs font-semibold uppercase tracking-wider text-brand-primary">
                 {product.brandName}
               </span>
-              <button
-                type="button"
-                onClick={() => onToggleWishlist?.(product)}
-                aria-label={
-                  wishlisted
-                    ? `Remove ${product.title} from wishlist`
-                    : `Save ${product.title} to wishlist`
-                }
-                aria-pressed={wishlisted}
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-subtle hover:text-brand-accent"
-              >
-                <Heart
-                  className={cn(
-                    "h-4 w-4",
-                    wishlisted && "fill-brand-accent text-brand-accent"
-                  )}
-                  aria-hidden="true"
-                />
-              </button>
+              <div className="flex items-center gap-1">
+                {hasDetailPage && onToggleCompare && (
+                  <button
+                    type="button"
+                    onClick={() => onToggleCompare(product)}
+                    aria-label={
+                      comparing
+                        ? `Remove ${product.title} from compare`
+                        : `Add ${product.title} to compare`
+                    }
+                    aria-pressed={comparing}
+                    className={cn(
+                      "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors",
+                      comparing
+                        ? "bg-brand-primary text-brand-primary-fg"
+                        : "text-ink-secondary hover:bg-subtle hover:text-brand-primary"
+                    )}
+                  >
+                    <Scale className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onToggleWishlist?.(product)}
+                  aria-label={
+                    wishlisted
+                      ? `Remove ${product.title} from wishlist`
+                      : `Save ${product.title} to wishlist`
+                  }
+                  aria-pressed={wishlisted}
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-subtle hover:text-brand-accent"
+                >
+                  <Heart
+                    className={cn(
+                      "h-4 w-4",
+                      wishlisted && "fill-brand-accent text-brand-accent"
+                    )}
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
             </div>
 
             <h3 className="line-clamp-2 font-display text-[15px] font-semibold leading-snug text-ink-primary sm:text-base">
-              <button
-                type="button"
-                onClick={() => onQuickView?.(product)}
-                className="text-left hover:text-brand-primary"
-              >
-                {product.title}
-              </button>
+              {hasDetailPage ? (
+                <Link
+                  href={`/products/${product.slug}`}
+                  className="hover:text-brand-primary"
+                >
+                  {product.title}
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onQuickView?.(product)}
+                  className="text-left hover:text-brand-primary"
+                >
+                  {product.title}
+                </button>
+              )}
             </h3>
 
             {product.keySpecs.length > 0 && (
@@ -158,15 +211,26 @@ export function ProductCard({
             </div>
 
             <div className="flex items-center gap-1.5">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => onQuickView?.(product)}
-                className="min-h-[36px] px-2.5 text-xs"
-              >
-                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Details</span>
-              </Button>
+              {hasDetailPage ? (
+                <Button
+                  asChild
+                  size="sm"
+                  variant="outline"
+                  className="min-h-[36px] px-2.5 text-xs"
+                >
+                  <Link href={`/products/${product.slug}`}>Details</Link>
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => onQuickView?.(product)}
+                  className="min-h-[36px] px-2.5 text-xs"
+                >
+                  <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Details</span>
+                </Button>
+              )}
               <Button
                 size="sm"
                 variant="accent"
@@ -204,46 +268,91 @@ export function ProductCard({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => onToggleWishlist?.(product)}
-          aria-label={
-            wishlisted
-              ? `Remove ${product.title} from wishlist`
-              : `Save ${product.title} to wishlist`
-          }
-          aria-pressed={wishlisted}
-          className="absolute top-2.5 right-2.5 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-slate-700 shadow-xs transition-transform duration-150 hover:scale-105 hover:bg-white"
-        >
-          <Heart
-            className={cn(
-              "h-4 w-4",
-              wishlisted && "fill-red-600 text-red-600"
-            )}
-            aria-hidden="true"
-          />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onQuickView?.(product)}
-          aria-label={`Quick view ${product.title}`}
-          className="relative block h-full w-full p-4 text-left"
-        >
-          {product.imageUrl ? (
-            <Image
-              src={product.imageUrl}
-              alt={product.title}
-              fill
-              sizes="(max-width: 640px) 78vw, (max-width: 1024px) 34vw, 24vw"
-              className="object-cover transition-transform duration-300 ease-out group-hover:scale-[1.04]"
+        <div className="absolute top-2.5 right-2.5 z-10 flex flex-col gap-1.5">
+          <button
+            type="button"
+            onClick={() => onToggleWishlist?.(product)}
+            aria-label={
+              wishlisted
+                ? `Remove ${product.title} from wishlist`
+                : `Save ${product.title} to wishlist`
+            }
+            aria-pressed={wishlisted}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-slate-700 shadow-xs transition-transform duration-150 hover:scale-105 hover:bg-white"
+          >
+            <Heart
+              className={cn(
+                "h-4 w-4",
+                wishlisted && "fill-red-600 text-red-600"
+              )}
+              aria-hidden="true"
             />
-          ) : (
-            <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-slate-400">
-              <ImageIcon className="h-9 w-9" aria-hidden="true" />
-            </div>
+          </button>
+
+          {hasDetailPage && onToggleCompare && (
+            <button
+              type="button"
+              onClick={() => onToggleCompare(product)}
+              aria-label={
+                comparing
+                  ? `Remove ${product.title} from compare`
+                  : `Compare ${product.title}`
+              }
+              aria-pressed={comparing}
+              className={cn(
+                "inline-flex h-9 w-9 items-center justify-center rounded-full shadow-xs transition-transform duration-150 hover:scale-105",
+                comparing
+                  ? "bg-brand-primary text-brand-primary-fg"
+                  : "bg-white/95 text-slate-700 hover:bg-white"
+              )}
+            >
+              <Scale className="h-4 w-4" aria-hidden="true" />
+            </button>
           )}
-        </button>
+        </div>
+
+        {hasDetailPage ? (
+          <Link
+            href={`/products/${product.slug}`}
+            aria-label={product.title}
+            className="relative block h-full w-full"
+          >
+            {product.imageUrl ? (
+              <Image
+                src={product.imageUrl}
+                alt={product.title}
+                fill
+                sizes="(max-width: 640px) 78vw, (max-width: 1024px) 34vw, 24vw"
+                className="object-cover transition-transform duration-300 ease-out group-hover:scale-[1.04]"
+              />
+            ) : (
+              <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-slate-400">
+                <ImageIcon className="h-9 w-9" aria-hidden="true" />
+              </div>
+            )}
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onQuickView?.(product)}
+            aria-label={`Quick view ${product.title}`}
+            className="relative block h-full w-full text-left"
+          >
+            {product.imageUrl ? (
+              <Image
+                src={product.imageUrl}
+                alt={product.title}
+                fill
+                sizes="(max-width: 640px) 78vw, (max-width: 1024px) 34vw, 24vw"
+                className="object-cover transition-transform duration-300 ease-out group-hover:scale-[1.04]"
+              />
+            ) : (
+              <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-slate-400">
+                <ImageIcon className="h-9 w-9" aria-hidden="true" />
+              </div>
+            )}
+          </button>
+        )}
 
         {/* Quick View subtle bottom pill on hover (desktop) */}
         <div className="pointer-events-none absolute inset-x-3 bottom-2.5 hidden justify-center opacity-0 transition-opacity duration-150 group-hover:opacity-100 md:flex">
@@ -282,13 +391,22 @@ export function ProductCard({
         </div>
 
         <h3 className="line-clamp-2 min-h-[2.7rem] font-display text-[15px] font-semibold leading-snug text-ink-primary sm:text-base">
-          <button
-            type="button"
-            onClick={() => onQuickView?.(product)}
-            className="text-left transition-colors hover:text-brand-primary"
-          >
-            {product.title}
-          </button>
+          {hasDetailPage ? (
+            <Link
+              href={`/products/${product.slug}`}
+              className="transition-colors hover:text-brand-primary"
+            >
+              {product.title}
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onQuickView?.(product)}
+              className="text-left transition-colors hover:text-brand-primary"
+            >
+              {product.title}
+            </button>
+          )}
         </h3>
 
         {product.keySpecs.length > 0 && (
@@ -312,12 +430,11 @@ export function ProductCard({
                 <span className="price-numeric text-lg font-bold text-ink-primary sm:text-xl">
                   {formatINR(product.offerPrice)}
                 </span>
-                {product.mrp !== null &&
-                  product.mrp > product.offerPrice && (
-                    <span className="price-numeric text-sm text-ink-secondary line-through">
-                      {formatINR(product.mrp)}
-                    </span>
-                  )}
+                {product.mrp !== null && product.mrp > product.offerPrice && (
+                  <span className="price-numeric text-sm text-ink-secondary line-through">
+                    {formatINR(product.mrp)}
+                  </span>
+                )}
               </div>
               {savingsAmount > 0 && (
                 <p className="price-numeric text-xs font-semibold text-status-success">
@@ -339,15 +456,21 @@ export function ProductCard({
 
         {/* Actions */}
         <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => onQuickView?.(product)}
-            className="w-full"
-          >
-            <Eye className="h-4 w-4" aria-hidden="true" />
-            <span>Details</span>
-          </Button>
+          {hasDetailPage ? (
+            <Button asChild size="sm" variant="outline" className="w-full">
+              <Link href={`/products/${product.slug}`}>Details</Link>
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => onQuickView?.(product)}
+              className="w-full"
+            >
+              <Eye className="h-4 w-4" aria-hidden="true" />
+              <span>Details</span>
+            </Button>
+          )}
           <Button
             size="sm"
             variant="accent"

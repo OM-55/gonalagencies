@@ -3,14 +3,18 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
+  ArrowRight,
   CheckCircle2,
   Heart,
   ImageIcon,
   Minus,
   Plus,
+  Scale,
   ShoppingCart,
   Trash2,
+  X,
 } from "lucide-react";
 import type { ProductCardData } from "@/lib/config/store";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -26,6 +30,8 @@ export interface CartLineItem {
 
 const CART_STORAGE_KEY = "gonal_cart_v1";
 const WISHLIST_STORAGE_KEY = "gonal_wishlist_v1";
+const COMPARE_STORAGE_KEY = "gonal_compare_v1";
+export const MAX_COMPARE_ITEMS = 3;
 
 interface StorefrontStateContextValue {
   cartItems: CartLineItem[];
@@ -33,15 +39,21 @@ interface StorefrontStateContextValue {
   cartSubtotal: number;
   wishlistItems: ProductCardData[];
   wishlistIds: string[];
+  compareItems: ProductCardData[];
+  compareIds: string[];
   cartDrawerOpen: boolean;
   setCartDrawerOpen: (open: boolean) => void;
   toggleWishlist: (product: ProductCardData) => void;
+  toggleCompare: (product: ProductCardData) => void;
+  removeFromCompare: (productId: string) => void;
+  clearCompare: () => void;
   addToCart: (product: ProductCardData) => void;
   updateCartQuantity: (productId: string, nextQty: number) => void;
   removeFromCart: (productId: string) => void;
   clearCart: () => void;
   openQuickView: (product: ProductCardData) => void;
   isWishlisted: (id: string) => boolean;
+  isComparing: (id: string) => boolean;
 }
 
 const StorefrontStateContext =
@@ -52,10 +64,12 @@ export function StorefrontStateProvider({
 }: {
   children: React.ReactNode;
 }) {
+  const pathname = usePathname();
   const [cartItems, setCartItems] = React.useState<CartLineItem[]>([]);
   const [wishlistItems, setWishlistItems] = React.useState<ProductCardData[]>(
     []
   );
+  const [compareItems, setCompareItems] = React.useState<ProductCardData[]>([]);
   const [hydrated, setHydrated] = React.useState(false);
   const [cartDrawerOpen, setCartDrawerOpen] = React.useState(false);
   const [quickViewProduct, setQuickViewProduct] =
@@ -76,6 +90,13 @@ export function StorefrontStateProvider({
       if (savedWishlist) {
         const parsed = JSON.parse(savedWishlist) as ProductCardData[];
         if (Array.isArray(parsed)) setWishlistItems(parsed);
+      }
+      const savedCompare = window.localStorage.getItem(COMPARE_STORAGE_KEY);
+      if (savedCompare) {
+        const parsed = JSON.parse(savedCompare) as ProductCardData[];
+        if (Array.isArray(parsed)) {
+          setCompareItems(parsed.slice(0, MAX_COMPARE_ITEMS));
+        }
       }
     } catch {
       // Ignore malformed local storage
@@ -105,6 +126,18 @@ export function StorefrontStateProvider({
     }
   }, [wishlistItems, hydrated]);
 
+  React.useEffect(() => {
+    if (!hydrated) return;
+    try {
+      window.localStorage.setItem(
+        COMPARE_STORAGE_KEY,
+        JSON.stringify(compareItems)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [compareItems, hydrated]);
+
   const showToast = React.useCallback((message: string) => {
     setToastText(message);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -133,6 +166,35 @@ export function StorefrontStateProvider({
     },
     [showToast]
   );
+
+  const toggleCompare = React.useCallback(
+    (product: ProductCardData) => {
+      setCompareItems((prev) => {
+        const exists = prev.some((item) => item.id === product.id);
+        if (exists) {
+          showToast(`Removed "${product.title}" from compare`);
+          return prev.filter((item) => item.id !== product.id);
+        }
+        if (prev.length >= MAX_COMPARE_ITEMS) {
+          showToast(
+            `You can compare up to ${MAX_COMPARE_ITEMS} appliances at a time.`
+          );
+          return prev;
+        }
+        showToast(`Added "${product.title}" to compare (${prev.length + 1}/${MAX_COMPARE_ITEMS})`);
+        return [...prev, product];
+      });
+    },
+    [showToast]
+  );
+
+  const removeFromCompare = React.useCallback((productId: string) => {
+    setCompareItems((prev) => prev.filter((item) => item.id !== productId));
+  }, []);
+
+  const clearCompare = React.useCallback(() => {
+    setCompareItems([]);
+  }, []);
 
   const addToCart = React.useCallback(
     (product: ProductCardData) => {
@@ -185,9 +247,19 @@ export function StorefrontStateProvider({
     [wishlistItems]
   );
 
+  const compareIds = React.useMemo(
+    () => compareItems.map((item) => item.id),
+    [compareItems]
+  );
+
   const isWishlisted = React.useCallback(
     (id: string) => wishlistIds.includes(id),
     [wishlistIds]
+  );
+
+  const isComparing = React.useCallback(
+    (id: string) => compareIds.includes(id),
+    [compareIds]
   );
 
   const cartCount = React.useMemo(
@@ -212,6 +284,11 @@ export function StorefrontStateProvider({
         )
       : 0;
 
+  const compareHref =
+    compareIds.length > 0
+      ? `/compare?ids=${encodeURIComponent(compareIds.join(","))}`
+      : "/compare";
+
   return (
     <StorefrontStateContext.Provider
       value={{
@@ -220,15 +297,21 @@ export function StorefrontStateProvider({
         cartSubtotal,
         wishlistItems,
         wishlistIds,
+        compareItems,
+        compareIds,
         cartDrawerOpen,
         setCartDrawerOpen,
         toggleWishlist,
+        toggleCompare,
+        removeFromCompare,
+        clearCompare,
         addToCart,
         updateCartQuantity,
         removeFromCart,
         clearCart,
         openQuickView,
         isWishlisted,
+        isComparing,
       }}
     >
       {children}
@@ -334,7 +417,9 @@ export function StorefrontStateProvider({
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-ink-secondary">Estimated Subtotal</span>
                   <span className="price-numeric font-display text-lg font-bold text-ink-primary">
-                    {cartSubtotal > 0 ? formatINR(cartSubtotal) : "Confirmed in store"}
+                    {cartSubtotal > 0
+                      ? formatINR(cartSubtotal)
+                      : "Confirmed in store"}
                   </span>
                 </div>
                 <p className="text-xs text-ink-secondary">
@@ -469,46 +554,117 @@ export function StorefrontStateProvider({
                     </ul>
                   )}
 
-                <div className="mt-auto flex flex-wrap gap-2.5 pt-2">
-                  <Button
-                    variant="accent"
-                    className="flex-1"
-                    disabled={!quickViewProduct.inStock}
-                    onClick={() => {
-                      addToCart(quickViewProduct);
-                      setQuickViewProduct(null);
-                    }}
-                  >
-                    <ShoppingCart className="h-4 w-4" aria-hidden="true" />
-                    <span>Add to Cart</span>
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => toggleWishlist(quickViewProduct)}
-                    aria-label={
-                      isWishlisted(quickViewProduct.id)
-                        ? "Remove from wishlist"
-                        : "Save to wishlist"
-                    }
-                  >
-                    <Heart
-                      className={cn(
-                        "h-4 w-4",
-                        isWishlisted(quickViewProduct.id) &&
-                          "fill-brand-accent text-brand-accent"
-                      )}
-                      aria-hidden="true"
-                    />
-                    <span>
-                      {isWishlisted(quickViewProduct.id) ? "Saved" : "Save"}
-                    </span>
-                  </Button>
+                <div className="mt-auto space-y-2.5 pt-2">
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="accent"
+                      className="flex-1"
+                      disabled={!quickViewProduct.inStock}
+                      onClick={() => {
+                        addToCart(quickViewProduct);
+                        setQuickViewProduct(null);
+                      }}
+                    >
+                      <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+                      <span>Add to Cart</span>
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => toggleWishlist(quickViewProduct)}
+                      aria-label={
+                        isWishlisted(quickViewProduct.id)
+                          ? "Remove from wishlist"
+                          : "Save to wishlist"
+                      }
+                    >
+                      <Heart
+                        className={cn(
+                          "h-4 w-4",
+                          isWishlisted(quickViewProduct.id) &&
+                            "fill-brand-accent text-brand-accent"
+                        )}
+                        aria-hidden="true"
+                      />
+                    </Button>
+                    {!quickViewProduct.isDemoFixture && (
+                      <Button
+                        variant={
+                          isComparing(quickViewProduct.id)
+                            ? "primary"
+                            : "outline"
+                        }
+                        onClick={() => toggleCompare(quickViewProduct)}
+                        aria-label="Compare appliance"
+                      >
+                        <Scale className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    )}
+                  </div>
+
+                  {!quickViewProduct.isDemoFixture && (
+                    <Button
+                      asChild
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      onClick={() => setQuickViewProduct(null)}
+                    >
+                      <Link href={`/products/${quickViewProduct.slug}`}>
+                        <span>View Full Specifications &amp; Details</span>
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </Link>
+                    </Button>
+                  )}
                 </div>
               </div>
             </div>
           </DialogContent>
         )}
       </Dialog>
+
+      {/* Floating Compare Bar (visible when 1-3 real appliances selected, hidden on /compare) */}
+      {compareItems.length > 0 && pathname !== "/compare" && (
+        <div className="fixed inset-x-3 bottom-20 z-30 mx-auto max-w-3xl rounded-token-lg border border-line bg-surface/95 p-3 shadow-xl backdrop-blur-md md:bottom-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto no-scrollbar">
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-token-sm bg-brand-primary/10 px-2.5 py-1 text-xs font-bold text-brand-primary">
+                <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  Compare ({compareItems.length}/{MAX_COMPARE_ITEMS})
+                </span>
+              </span>
+              {compareItems.map((item) => (
+                <span
+                  key={item.id}
+                  className="inline-flex max-w-[180px] shrink-0 items-center gap-1.5 rounded-full border border-line bg-canvas px-2.5 py-1 text-xs font-medium text-ink-primary"
+                >
+                  <span className="truncate">{item.title}</span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${item.title} from compare`}
+                    onClick={() => removeFromCompare(item.id)}
+                    className="text-ink-secondary hover:text-status-danger"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <Button size="sm" variant="ghost" onClick={clearCompare}>
+                Clear
+              </Button>
+              <Button asChild size="sm" variant="accent">
+                <Link href={compareHref}>
+                  <span>Compare Now</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {toastText && (
         <div

@@ -2,44 +2,58 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import {
+  getPublicBrands,
   getPublicCategories,
-  searchPublishedProducts,
+  queryPublishedCatalogue,
 } from "@/lib/catalog/server";
-import { ProductGridClient } from "@/components/storefront/product-grid-client";
+import { parseCatalogueSearchParams } from "@/lib/catalog/params";
+import { CatalogueBrowser } from "@/components/storefront/catalogue-browser";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export const metadata: Metadata = {
   title: "Search Appliances",
+  description:
+    "Search across Gonal appliances by product name, brand, model number, SKU, or category with price and availability filters.",
 };
 
 export default async function SearchPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { q = "" } = await searchParams;
-  const query = q.trim();
+  const rawParams = await searchParams;
+  const activeFilters = parseCatalogueSearchParams(rawParams);
+  const query = activeFilters.q ?? "";
 
-  const [products, categories] = await Promise.all([
-    searchPublishedProducts(query),
+  const [catalogue, categories, brands] = await Promise.all([
+    queryPublishedCatalogue(activeFilters),
     getPublicCategories(),
+    getPublicBrands(),
   ]);
 
   const matchingCategories = query
     ? categories.filter(
         (c) =>
           c.name.toLowerCase().includes(query.toLowerCase()) ||
-          (c.tagline?.toLowerCase().includes(query.toLowerCase()) ?? false)
+          (c.tagline?.toLowerCase().includes(query.toLowerCase()) ?? false) ||
+          c.subcategories.some((s) =>
+            s.name.toLowerCase().includes(query.toLowerCase())
+          )
       )
     : categories;
 
   return (
     <div className="mx-auto max-w-[1360px] space-y-8 px-4 py-8 sm:py-10 lg:px-6">
       <div className="space-y-4 border-b border-line pb-6">
-        <h1 className="font-display text-3xl font-bold text-ink-primary">
-          {query ? `Search results for "${query}"` : "Search Catalogue"}
-        </h1>
+        <div className="space-y-1">
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-primary">
+            Catalogue Search
+          </p>
+          <h1 className="font-display text-3xl font-bold text-ink-primary">
+            {query ? `Search results for "${query}"` : "Search Catalogue"}
+          </h1>
+        </div>
 
         <form action="/search" method="get" className="flex max-w-xl gap-2">
           <div className="relative flex-1">
@@ -52,9 +66,23 @@ export default async function SearchPage({
               type="search"
               defaultValue={query}
               placeholder="Search by appliance name, brand, SKU, or model number..."
+              aria-label="Search appliances"
               className="pl-10"
             />
           </div>
+          {activeFilters.category && (
+            <input
+              type="hidden"
+              name="category"
+              value={activeFilters.category}
+            />
+          )}
+          {activeFilters.brand && (
+            <input type="hidden" name="brand" value={activeFilters.brand} />
+          )}
+          {activeFilters.sort !== "newest" && (
+            <input type="hidden" name="sort" value={activeFilters.sort} />
+          )}
           <Button type="submit" variant="primary">
             Search
           </Button>
@@ -63,7 +91,7 @@ export default async function SearchPage({
         {matchingCategories.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <span className="text-xs font-semibold uppercase tracking-wide text-ink-secondary">
-              Matching Departments:
+              {query ? "Matching Departments:" : "Browse Departments:"}
             </span>
             {matchingCategories.map((cat) => (
               <Link
@@ -78,8 +106,13 @@ export default async function SearchPage({
         )}
       </div>
 
-      <ProductGridClient
-        products={products}
+      <CatalogueBrowser
+        basePath="/search"
+        categories={categories}
+        brands={brands}
+        products={catalogue.products}
+        activeFilters={activeFilters}
+        priceBounds={catalogue.priceBounds}
         emptyTitle={
           query
             ? `No published products matched "${query}"`

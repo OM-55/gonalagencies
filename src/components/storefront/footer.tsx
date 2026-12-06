@@ -124,6 +124,11 @@ export function StorefrontFooter({
               </Link>
             </li>
             <li>
+              <Link href="/compare" className="hover:text-brand-primary">
+                Compare Appliances
+              </Link>
+            </li>
+            <li>
               <Link href="/wishlist" className="hover:text-brand-primary">
                 Saved Wishlist
               </Link>

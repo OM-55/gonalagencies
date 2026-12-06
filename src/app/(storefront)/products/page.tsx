@@ -1,16 +1,32 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getPublicCategories, getPublishedProducts } from "@/lib/catalog/server";
-import { ProductGridClient } from "@/components/storefront/product-grid-client";
+import {
+  getPublicBrands,
+  getPublicCategories,
+  queryPublishedCatalogue,
+} from "@/lib/catalog/server";
+import { parseCatalogueSearchParams } from "@/lib/catalog/params";
+import { CatalogueBrowser } from "@/components/storefront/catalogue-browser";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "All Appliances",
+  description:
+    "Browse refrigerators, washing machines, air conditioners, TVs, fans, and coolers with real showroom pricing, filters, and side-by-side comparison.",
 };
 
-export default async function ProductsPage() {
-  const [categories, products] = await Promise.all([
+export default async function ProductsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const rawParams = await searchParams;
+  const activeFilters = parseCatalogueSearchParams(rawParams);
+
+  const [categories, brands, catalogue] = await Promise.all([
     getPublicCategories(),
-    getPublishedProducts(),
+    getPublicBrands(),
+    queryPublishedCatalogue(activeFilters),
   ]);
 
   return (
@@ -22,10 +38,21 @@ export default async function ProductsPage() {
         <h1 className="font-display text-3xl font-bold text-ink-primary sm:text-4xl">
           All Home Appliances
         </h1>
+        <p className="max-w-2xl text-sm text-ink-secondary">
+          Filter by appliance department, brand, price range, or availability,
+          and compare up to 3 models side by side.
+        </p>
+
+        {/* Quick Department Pills */}
         <div className="flex flex-wrap gap-2 pt-2">
           <Link
             href="/products"
-            className="rounded-full bg-brand-primary px-4 py-1.5 text-xs font-semibold text-brand-primary-fg"
+            className={cn(
+              "rounded-full px-4 py-1.5 text-xs font-semibold transition-colors",
+              !activeFilters.category
+                ? "bg-brand-primary text-brand-primary-fg"
+                : "border border-line bg-surface text-ink-primary hover:border-brand-primary hover:text-brand-primary"
+            )}
           >
             All Categories
           </Link>
@@ -33,7 +60,12 @@ export default async function ProductsPage() {
             <Link
               key={cat.id}
               href={`/categories/${cat.slug}`}
-              className="rounded-full border border-line bg-surface px-4 py-1.5 text-xs font-semibold text-ink-primary transition-colors hover:border-brand-primary hover:text-brand-primary"
+              className={cn(
+                "rounded-full px-4 py-1.5 text-xs font-semibold transition-colors",
+                activeFilters.category === cat.slug
+                  ? "bg-brand-primary text-brand-primary-fg"
+                  : "border border-line bg-surface text-ink-primary hover:border-brand-primary hover:text-brand-primary"
+              )}
             >
               {cat.name}
             </Link>
@@ -41,8 +73,13 @@ export default async function ProductsPage() {
         </div>
       </div>
 
-      <ProductGridClient
-        products={products}
+      <CatalogueBrowser
+        basePath="/products"
+        categories={categories}
+        brands={brands}
+        products={catalogue.products}
+        activeFilters={activeFilters}
+        priceBounds={catalogue.priceBounds}
         emptyTitle="Live Catalogue Is Being Stocked"
         emptyDescription="Real products published in the Gonal Admin panel appear here automatically with verified pricing, specifications, and stock status."
       />

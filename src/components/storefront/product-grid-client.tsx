@@ -19,8 +19,14 @@ export function ProductGridClient({
   emptyDescription?: string;
 }) {
   const [layout, setLayout] = React.useState<"grid" | "list">("grid");
-  const { addToCart, toggleWishlist, openQuickView, isWishlisted } =
-    useStorefrontState();
+  const {
+    addToCart,
+    toggleWishlist,
+    openQuickView,
+    isWishlisted,
+    isComparing,
+    toggleCompare,
+  } = useStorefrontState();
 
   if (products.length === 0) {
     return (
@@ -97,6 +103,8 @@ export function ProductGridClient({
               layout="list"
               wishlisted={isWishlisted(product.id)}
               onToggleWishlist={toggleWishlist}
+              comparing={isComparing(product.id)}
+              onToggleCompare={toggleCompare}
               onQuickView={openQuickView}
               onAddToCart={addToCart}
             />
@@ -111,6 +119,8 @@ export function ProductGridClient({
               layout="grid"
               wishlisted={isWishlisted(product.id)}
               onToggleWishlist={toggleWishlist}
+              comparing={isComparing(product.id)}
+              onToggleCompare={toggleCompare}
               onQuickView={openQuickView}
               onAddToCart={addToCart}
             />

@@ -14,6 +14,8 @@ export default function WishlistPage() {
     toggleWishlist,
     openQuickView,
     isWishlisted,
+    isComparing,
+    toggleCompare,
   } = useStorefrontState();
 
   return (
@@ -57,6 +59,8 @@ export default function WishlistPage() {
               layout="grid"
               wishlisted={isWishlisted(product.id)}
               onToggleWishlist={toggleWishlist}
+              comparing={isComparing(product.id)}
+              onToggleCompare={toggleCompare}
               onQuickView={openQuickView}
               onAddToCart={addToCart}
             />

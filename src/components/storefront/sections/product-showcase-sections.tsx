@@ -27,8 +27,14 @@ export function BestsellersSection({
 }: {
   products: readonly ProductCardData[];
 }) {
-  const { addToCart, toggleWishlist, openQuickView, isWishlisted } =
-    useStorefrontState();
+  const {
+    addToCart,
+    toggleWishlist,
+    openQuickView,
+    isWishlisted,
+    isComparing,
+    toggleCompare,
+  } = useStorefrontState();
 
   if (products.length === 0) return null;
 
@@ -71,6 +77,8 @@ export function BestsellersSection({
               layout="grid"
               wishlisted={isWishlisted(product.id)}
               onToggleWishlist={toggleWishlist}
+              comparing={isComparing(product.id)}
+              onToggleCompare={toggleCompare}
               onQuickView={openQuickView}
               onAddToCart={addToCart}
               className="h-full"
@@ -93,8 +101,14 @@ export function NewArrivalsSection({
 }: {
   products: readonly ProductCardData[];
 }) {
-  const { addToCart, toggleWishlist, openQuickView, isWishlisted } =
-    useStorefrontState();
+  const {
+    addToCart,
+    toggleWishlist,
+    openQuickView,
+    isWishlisted,
+    isComparing,
+    toggleCompare,
+  } = useStorefrontState();
 
   if (products.length === 0) return null;
 
@@ -136,6 +150,8 @@ export function NewArrivalsSection({
                 layout="grid"
                 wishlisted={isWishlisted(product.id)}
                 onToggleWishlist={toggleWishlist}
+                comparing={isComparing(product.id)}
+                onToggleCompare={toggleCompare}
                 onQuickView={openQuickView}
                 onAddToCart={addToCart}
                 className="h-full"
@@ -152,6 +168,8 @@ export function NewArrivalsSection({
               layout="grid"
               wishlisted={isWishlisted(leadProduct.id)}
               onToggleWishlist={toggleWishlist}
+              comparing={isComparing(leadProduct.id)}
+              onToggleCompare={toggleCompare}
               onQuickView={openQuickView}
               onAddToCart={addToCart}
               className="h-full"
@@ -165,6 +183,8 @@ export function NewArrivalsSection({
                 layout="list"
                 wishlisted={isWishlisted(product.id)}
                 onToggleWishlist={toggleWishlist}
+                comparing={isComparing(product.id)}
+                onToggleCompare={toggleCompare}
                 onQuickView={openQuickView}
                 onAddToCart={addToCart}
               />
