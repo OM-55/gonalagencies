@@ -213,6 +213,19 @@ export function CategoriesManager({
                 />
               </div>
 
+              <div className="space-y-1.5">
+                <label className="text-sm font-semibold text-ink-primary">
+                  Description
+                </label>
+                <textarea
+                  name="description"
+                  rows={2}
+                  defaultValue={editing?.description ?? ""}
+                  placeholder="Optional detailed category description"
+                  className="w-full rounded-token-md border border-line bg-surface p-2.5 text-sm text-ink-primary"
+                />
+              </div>
+
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <label className="text-sm font-semibold text-ink-primary">
@@ -340,6 +353,11 @@ export function CategoriesManager({
                         {cat.subcategoryCount} subcats • {cat.productCount}{" "}
                         products
                       </p>
+                      {cat.description && (
+                        <p className="mt-0.5 line-clamp-1 text-xs text-ink-secondary">
+                          {cat.description}
+                        </p>
+                      )}
                     </div>
                   </div>
 

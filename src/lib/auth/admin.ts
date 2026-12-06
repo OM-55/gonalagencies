@@ -78,7 +78,9 @@ export async function getAdminSession(
     } = await supabase.auth.getUser();
 
     if (authError) {
-      console.error("[admin-auth] getUser failed:", authError.message);
+      if (!authError.message.toLowerCase().includes("auth session missing")) {
+        console.error("[admin-auth] getUser failed:", authError.message);
+      }
       return null;
     }
     user = fetchedUser;

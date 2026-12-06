@@ -219,10 +219,16 @@ export async function upsertProductAction(
     }
 
     // Sync images
-    await supabase.from("product_images").delete().eq("product_id", productId);
+    const { error: delImgErr } = await supabase
+      .from("product_images")
+      .delete()
+      .eq("product_id", productId);
+    if (delImgErr) {
+      return { ok: false, error: `Image sync failed: ${delImgErr.message}` };
+    }
     if (parsed.data.images.length > 0) {
       const hasExplicitPrimary = parsed.data.images.some((i) => i.isPrimary);
-      await supabase.from("product_images").insert(
+      const { error: insImgErr } = await supabase.from("product_images").insert(
         parsed.data.images.map((img, idx) => ({
           product_id: productId,
           url: img.url,
@@ -231,47 +237,75 @@ export async function upsertProductAction(
           is_primary: hasExplicitPrimary ? img.isPrimary : idx === 0,
         }))
       );
+      if (insImgErr) {
+        return { ok: false, error: `Image save failed: ${insImgErr.message}` };
+      }
     }
 
     // Sync specifications
-    await supabase
+    const { error: delSpecErr } = await supabase
       .from("product_specifications")
       .delete()
       .eq("product_id", productId);
+    if (delSpecErr) {
+      return { ok: false, error: `Spec sync failed: ${delSpecErr.message}` };
+    }
     if (parsed.data.specs.length > 0) {
-      await supabase.from("product_specifications").insert(
-        parsed.data.specs.map((spec, idx) => ({
-          product_id: productId,
-          spec_group: spec.specGroup,
-          spec_key: spec.specKey,
-          spec_value: spec.specValue,
-          is_highlight: spec.isHighlight,
-          sort_order: idx,
-        }))
-      );
+      const { error: insSpecErr } = await supabase
+        .from("product_specifications")
+        .insert(
+          parsed.data.specs.map((spec, idx) => ({
+            product_id: productId,
+            spec_group: spec.specGroup,
+            spec_key: spec.specKey,
+            spec_value: spec.specValue,
+            is_highlight: spec.isHighlight,
+            sort_order: idx,
+          }))
+        );
+      if (insSpecErr) {
+        return { ok: false, error: `Spec save failed: ${insSpecErr.message}` };
+      }
     }
 
     // Sync inventory quantity + movement audit
-    const { data: currentInv } = await supabase
+    const { data: currentInv, error: invReadErr } = await supabase
       .from("inventory")
       .select("stock_qty")
       .eq("product_id", productId)
       .maybeSingle();
 
+    if (invReadErr) {
+      return { ok: false, error: `Inventory read failed: ${invReadErr.message}` };
+    }
+
     const prevQty = currentInv?.stock_qty ?? 0;
     const delta = parsed.data.stockQty - prevQty;
     if (delta !== 0) {
-      await supabase
+      const { error: invUpdErr } = await supabase
         .from("inventory")
         .update({ stock_qty: parsed.data.stockQty })
         .eq("product_id", productId);
 
-      await supabase.from("inventory_movements").insert({
-        product_id: productId,
-        delta,
-        reason: parsed.data.id ? "admin_stock_update" : "initial_stock",
-        actor_id: admin.userId,
-      });
+      if (invUpdErr) {
+        return { ok: false, error: `Inventory update failed: ${invUpdErr.message}` };
+      }
+
+      const { error: movErr } = await supabase
+        .from("inventory_movements")
+        .insert({
+          product_id: productId,
+          delta,
+          reason: parsed.data.id ? "admin_stock_update" : "initial_stock",
+          actor_id: admin.userId,
+        });
+
+      if (movErr) {
+        return {
+          ok: false,
+          error: `Inventory movement log failed: ${movErr.message}`,
+        };
+      }
     }
 
     await recordAuditLog({

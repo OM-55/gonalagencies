@@ -3,6 +3,7 @@ import { requireAdminSession } from "@/lib/auth/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   ProductsManager,
+  type AdminInventoryMovementRow,
   type AdminProductRow,
 } from "@/components/admin/products-manager";
 
@@ -20,6 +21,7 @@ export default async function AdminProductsPage() {
     { data: categories },
     { data: subcategories },
     { data: brands },
+    { data: movements },
   ] = await Promise.all([
     supabase
       .from("products")
@@ -47,10 +49,28 @@ export default async function AdminProductsPage() {
       .select("id, name")
       .order("sort_order", { ascending: true })
       .order("name", { ascending: true }),
+    supabase
+      .from("inventory_movements")
+      .select("id, product_id, delta, reason, created_at")
+      .order("created_at", { ascending: false })
+      .limit(15),
   ]);
 
   const catNameById = new Map<string, string>(
     (categories ?? []).map((c) => [c.id, c.name])
+  );
+  const productNameById = new Map<string, string>(
+    (products ?? []).map((p) => [p.id, p.name])
+  );
+
+  const movementRows: AdminInventoryMovementRow[] = (movements ?? []).map(
+    (m) => ({
+      id: m.id,
+      productName: productNameById.get(m.product_id) ?? "Product",
+      delta: m.delta,
+      reason: m.reason,
+      createdAt: m.created_at,
+    })
   );
 
   const rows: AdminProductRow[] = (products ?? []).map((p) => {
@@ -106,6 +126,7 @@ export default async function AdminProductsPage() {
       categories={categories ?? []}
       subcategories={subcategories ?? []}
       brands={brands ?? []}
+      movements={movementRows}
     />
   );
 }

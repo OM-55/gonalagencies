@@ -73,16 +73,26 @@ export interface AdminProductRow {
   specs: AdminProductSpec[];
 }
 
+export interface AdminInventoryMovementRow {
+  id: string;
+  productName: string;
+  delta: number;
+  reason: string;
+  createdAt: string;
+}
+
 export function ProductsManager({
   products,
   categories,
   subcategories,
   brands,
+  movements = [],
 }: {
   products: AdminProductRow[];
   categories: { id: string; name: string }[];
   subcategories: { id: string; category_id: string; name: string }[];
   brands: { id: string; name: string }[];
+  movements?: AdminInventoryMovementRow[];
 }) {
   const [editing, setEditing] = React.useState<AdminProductRow | null>(null);
   const [selectedCategoryId, setSelectedCategoryId] = React.useState<string>(
@@ -849,6 +859,31 @@ export function ProductsManager({
                     size="sm"
                     variant="outline"
                     disabled={isPending}
+                    onClick={() =>
+                      startTransition(async () => {
+                        const nextStatus =
+                          product.status === "archived" ? "draft" : "archived";
+                        const res = await updateProductStatusAction(
+                          product.id,
+                          nextStatus
+                        );
+                        setFeedback({
+                          type: res.ok ? "success" : "error",
+                          text: res.ok
+                            ? res.message ?? "Updated."
+                            : res.error ?? "Failed.",
+                        });
+                      })
+                    }
+                  >
+                    <span>
+                      {product.status === "archived" ? "Restore Draft" : "Archive"}
+                    </span>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={isPending}
                     onClick={() => {
                       if (!window.confirm(`Delete "${product.name}"?`)) return;
                       startTransition(async () => {
@@ -867,6 +902,43 @@ export function ProductsManager({
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </div>
+              </div>
+            ))
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Recent Inventory Movement History */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Recent Inventory Movements</CardTitle>
+          <CardDescription>
+            Audit history of stock additions and adjustments logged to PostgreSQL.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {movements.length === 0 ? (
+            <p className="rounded-token-md border border-dashed border-line p-5 text-center text-sm text-ink-secondary">
+              No stock movements recorded yet.
+            </p>
+          ) : (
+            movements.map((m) => (
+              <div
+                key={m.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-token-md border border-line bg-canvas px-3.5 py-2.5 text-xs"
+              >
+                <div className="flex items-center gap-2">
+                  <Badge variant={m.delta >= 0 ? "success" : "warning"}>
+                    {m.delta >= 0 ? `+${m.delta}` : m.delta}
+                  </Badge>
+                  <span className="font-semibold text-ink-primary">
+                    {m.productName}
+                  </span>
+                  <span className="text-ink-secondary">({m.reason})</span>
+                </div>
+                <span className="price-numeric text-ink-secondary">
+                  {new Date(m.createdAt).toLocaleString("en-IN")}
+                </span>
               </div>
             ))
           )}
