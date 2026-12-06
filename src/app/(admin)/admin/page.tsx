@@ -6,6 +6,7 @@ import {
   Layers,
   Package,
   Palette,
+  ShoppingBag,
   Tag,
 } from "lucide-react";
 import { getAdminCatalogMetrics } from "@/lib/catalog/server";
@@ -35,8 +36,9 @@ export default async function AdminOverviewPage() {
       </div>
 
       {/* Live Metrics Strip */}
-      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-7">
         {[
+          { label: "Total Orders", value: metrics.ordersCount },
           { label: "Published Products", value: metrics.publishedProductsCount },
           { label: "Draft Products", value: metrics.draftProductsCount },
           { label: "Categories", value: metrics.categoriesCount },
@@ -64,6 +66,14 @@ export default async function AdminOverviewPage() {
       {/* Active Admin Modules */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {[
+          {
+            title: "Orders & Fulfillment",
+            description:
+              "Review customer orders, delivery snapshots, payment verification, and fulfillment status history.",
+            href: "/admin/orders",
+            cta: "Manage Orders",
+            icon: ShoppingBag,
+          },
           {
             title: "Products & Catalogue",
             description:

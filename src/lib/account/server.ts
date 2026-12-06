@@ -23,6 +23,7 @@ export interface CustomerAccountData {
   addresses: CustomerAddress[];
   savedWishlistCount: number;
   savedCartItemCount: number;
+  ordersCount: number;
 }
 
 interface RawAddressRow {
@@ -52,6 +53,7 @@ export async function getCustomerAccountData(
       addresses: [],
       savedWishlistCount: 0,
       savedCartItemCount: 0,
+      ordersCount: 0,
     };
   }
 
@@ -61,6 +63,7 @@ export async function getCustomerAccountData(
     { data: addressRows },
     { count: wishlistCount },
     { data: cartRow },
+    { count: ordersCount },
   ] = await Promise.all([
     supabase
       .from("addresses")
@@ -79,6 +82,10 @@ export async function getCustomerAccountData(
       .select("id")
       .eq("user_id", session.userId)
       .maybeSingle(),
+    supabase
+      .from("orders")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", session.userId),
   ]);
 
   let savedCartItemCount = 0;
@@ -114,5 +121,6 @@ export async function getCustomerAccountData(
     addresses,
     savedWishlistCount: wishlistCount ?? 0,
     savedCartItemCount,
+    ordersCount: ordersCount ?? 0,
   };
 }

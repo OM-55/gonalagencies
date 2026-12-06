@@ -12,6 +12,7 @@ import {
   LogOut,
   Mail,
   MapPin,
+  Package,
   Phone,
   Plus,
   Scale,
@@ -171,6 +172,23 @@ export function AccountDashboardClient({
       {/* Quick Account Shortcuts */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Link
+          href="/account/orders"
+          className="flex items-center justify-between rounded-token-lg border border-line bg-surface p-4 transition-colors hover:border-brand-primary/50"
+        >
+          <div className="space-y-0.5">
+            <p className="text-xs font-semibold uppercase tracking-wide text-ink-secondary">
+              My Orders
+            </p>
+            <p className="price-numeric font-display text-2xl font-bold text-ink-primary">
+              {account.ordersCount}
+            </p>
+          </div>
+          <span className="inline-flex h-11 w-11 items-center justify-center rounded-token-md bg-subtle text-brand-primary">
+            <Package className="h-5 w-5" aria-hidden="true" />
+          </span>
+        </Link>
+
+        <Link
           href="/cart"
           className="flex items-center justify-between rounded-token-lg border border-line bg-surface p-4 transition-colors hover:border-brand-primary/50"
         >
@@ -203,20 +221,6 @@ export function AccountDashboardClient({
             <Heart className="h-5 w-5" aria-hidden="true" />
           </span>
         </Link>
-
-        <div className="flex items-center justify-between rounded-token-lg border border-line bg-surface p-4">
-          <div className="space-y-0.5">
-            <p className="text-xs font-semibold uppercase tracking-wide text-ink-secondary">
-              Delivery Addresses
-            </p>
-            <p className="price-numeric font-display text-2xl font-bold text-ink-primary">
-              {account.addresses.length}
-            </p>
-          </div>
-          <span className="inline-flex h-11 w-11 items-center justify-center rounded-token-md bg-subtle text-brand-primary">
-            <MapPin className="h-5 w-5" aria-hidden="true" />
-          </span>
-        </div>
 
         <Link
           href="/compare"

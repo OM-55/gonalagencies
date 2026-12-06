@@ -221,6 +221,7 @@ export async function saveAddressAction(
     }
 
     revalidatePath("/account");
+    revalidatePath("/checkout");
     return { error: null, success: "Delivery address updated." };
   }
 
@@ -237,6 +238,7 @@ export async function saveAddressAction(
   }
 
   revalidatePath("/account");
+  revalidatePath("/checkout");
   return { error: null, success: "Delivery address added." };
 }
 

@@ -734,6 +734,7 @@ export async function getAdminCatalogMetrics() {
       publishedProductsCount: 0,
       draftProductsCount: 0,
       lowStockCount: 0,
+      ordersCount: 0,
     };
   }
 
@@ -745,6 +746,7 @@ export async function getAdminCatalogMetrics() {
     { count: publishedProductsCount },
     { count: draftProductsCount },
     { data: lowStockRows },
+    { count: ordersCount },
   ] = await Promise.all([
     supabase.from("categories").select("*", { count: "exact", head: true }),
     supabase.from("subcategories").select("*", { count: "exact", head: true }),
@@ -758,6 +760,7 @@ export async function getAdminCatalogMetrics() {
       .select("*", { count: "exact", head: true })
       .eq("status", "draft"),
     supabase.from("inventory").select("stock_qty, low_stock_threshold"),
+    supabase.from("orders").select("*", { count: "exact", head: true }),
   ]);
 
   const lowStockCount = (lowStockRows ?? []).filter(
@@ -771,5 +774,6 @@ export async function getAdminCatalogMetrics() {
     publishedProductsCount: publishedProductsCount ?? 0,
     draftProductsCount: draftProductsCount ?? 0,
     lowStockCount,
+    ordersCount: ordersCount ?? 0,
   };
 }

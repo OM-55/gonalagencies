@@ -214,8 +214,12 @@ export default function CartPage() {
               </div>
 
               <Button asChild size="lg" variant="accent" className="w-full">
-                <Link href="/support">
-                  <span>Enquire / Confirm with Showroom</span>
+                <Link href={customer ? "/checkout" : "/login?next=/checkout"}>
+                  <span>
+                    {customer
+                      ? "Proceed to Checkout"
+                      : "Sign In to Checkout"}
+                  </span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </Button>

@@ -58,6 +58,7 @@ interface StorefrontStateContextValue {
   updateCartQuantity: (productId: string, nextQty: number) => void;
   removeFromCart: (productId: string) => void;
   clearCart: () => void;
+  refreshCustomerSync: () => Promise<void>;
   openQuickView: (product: ProductCardData) => void;
   isWishlisted: (id: string) => boolean;
   isComparing: (id: string) => boolean;
@@ -467,6 +468,25 @@ export function StorefrontStateProvider({
     }
   }, [customer, sendCustomerSync]);
 
+  const refreshCustomerSync = React.useCallback(async () => {
+    if (!customer) return;
+    try {
+      const res = await fetch("/api/customer/sync", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        authenticated?: boolean;
+        cartItems?: CartLineItem[];
+        wishlistItems?: ProductCardData[];
+      };
+      if (data.authenticated) {
+        setCartItems(data.cartItems ?? []);
+        setWishlistItems(data.wishlistItems ?? []);
+      }
+    } catch {
+      // Ignore transient refresh failure
+    }
+  }, [customer]);
+
   const openQuickView = React.useCallback((product: ProductCardData) => {
     setQuickViewProduct(product);
   }, []);
@@ -547,6 +567,7 @@ export function StorefrontStateProvider({
         updateCartQuantity,
         removeFromCart,
         clearCart,
+        refreshCustomerSync,
         openQuickView,
         isWishlisted,
         isComparing,
@@ -677,7 +698,9 @@ export function StorefrontStateProvider({
                     variant="accent"
                     onClick={() => setCartDrawerOpen(false)}
                   >
-                    <Link href="/cart">Review Order</Link>
+                    <Link href={customer ? "/checkout" : "/login?next=/checkout"}>
+                      Checkout
+                    </Link>
                   </Button>
                 </div>
               </div>

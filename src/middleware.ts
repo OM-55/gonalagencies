@@ -11,6 +11,8 @@ export async function middleware(request: NextRequest) {
   const isAdminLoginRoute = pathname === ADMIN_LOGIN_PATH;
   const isAccountRoute =
     pathname === "/account" || pathname.startsWith("/account/");
+  const isCheckoutRoute =
+    pathname === "/checkout" || pathname.startsWith("/checkout/");
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -24,7 +26,7 @@ export async function middleware(request: NextRequest) {
       loginUrl.searchParams.set("setup", "required");
       return NextResponse.redirect(loginUrl);
     }
-    if (isAccountRoute) {
+    if (isAccountRoute || isCheckoutRoute) {
       const loginUrl = request.nextUrl.clone();
       loginUrl.pathname = CUSTOMER_LOGIN_PATH;
       loginUrl.search = "";
@@ -71,7 +73,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  if (isAccountRoute && !user) {
+  if ((isAccountRoute || isCheckoutRoute) && !user) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = CUSTOMER_LOGIN_PATH;
     loginUrl.search = "";

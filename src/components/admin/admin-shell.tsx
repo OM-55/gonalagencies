@@ -34,17 +34,18 @@ interface NavItem {
 
 const ADMIN_NAV_ITEMS: readonly NavItem[] = [
   { label: "Overview", href: "/admin", icon: LayoutDashboard, status: "ready" },
+  { label: "Orders", href: "/admin/orders", icon: ShoppingBag, status: "ready" },
   { label: "Products", href: "/admin/products", icon: Package, status: "ready" },
   { label: "Categories", href: "/admin/categories", icon: FolderTree, status: "ready" },
   { label: "Subcategories", href: "/admin/subcategories", icon: Layers, status: "ready" },
   { label: "Brands", href: "/admin/brands", icon: Tag, status: "ready" },
   { label: "Theme Studio", href: "/admin/theme-studio", icon: Palette, status: "ready" },
-  { label: "Orders & Inventory", href: "/admin", icon: ShoppingBag, status: "upcoming" },
   { label: "Branding & Homepage", href: "/admin", icon: Store, status: "upcoming" },
 ];
 
 const ROUTE_TITLES: Record<string, string> = {
   "/admin": "Admin Overview",
+  "/admin/orders": "Orders & Fulfillment",
   "/admin/products": "Products & Catalogue",
   "/admin/categories": "Categories",
   "/admin/subcategories": "Subcategories",
@@ -125,9 +126,11 @@ export function AdminShell({
 
   const pageTitle =
     ROUTE_TITLES[pathname] ??
-    (pathname.startsWith("/admin/products")
-      ? "Products & Catalogue"
-      : "Admin Control Room");
+    (pathname.startsWith("/admin/orders")
+      ? "Orders & Fulfillment"
+      : pathname.startsWith("/admin/products")
+        ? "Products & Catalogue"
+        : "Admin Control Room");
 
   return (
     <div className="admin-theme flex min-h-dvh bg-canvas text-ink-primary">
