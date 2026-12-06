@@ -1,3 +1,4 @@
+import { getCustomerSession } from "@/lib/auth/customer";
 import { getPublicCategories } from "@/lib/catalog/server";
 import { getPublishedStoreBrandConfig } from "@/lib/theme/server";
 import { StorefrontHeader } from "@/components/storefront/header";
@@ -10,13 +11,22 @@ export default async function StorefrontLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [brand, categories] = await Promise.all([
+  const [brand, categories, customerSession] = await Promise.all([
     getPublishedStoreBrandConfig(),
     getPublicCategories(),
+    getCustomerSession(),
   ]);
 
+  const initialCustomer = customerSession
+    ? {
+        userId: customerSession.userId,
+        email: customerSession.email,
+        fullName: customerSession.fullName,
+      }
+    : null;
+
   return (
-    <StorefrontStateProvider>
+    <StorefrontStateProvider initialCustomer={initialCustomer}>
       <div
         id="top"
         className="storefront-theme flex min-h-dvh flex-col bg-canvas text-ink-primary"

@@ -2,21 +2,31 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
 const ADMIN_LOGIN_PATH = "/admin/login";
+const CUSTOMER_LOGIN_PATH = "/login";
 
 export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const isAdminRoute =
     pathname === "/admin" || pathname.startsWith("/admin/");
   const isAdminLoginRoute = pathname === ADMIN_LOGIN_PATH;
+  const isAccountRoute =
+    pathname === "/account" || pathname.startsWith("/account/");
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-  // Fail closed: if Supabase is not configured yet, NEVER expose /admin routes publicly.
+  // Fail closed: if Supabase is not configured yet, NEVER expose protected routes.
   if (!supabaseUrl || !supabaseAnonKey) {
     if (isAdminRoute && !isAdminLoginRoute) {
       const loginUrl = request.nextUrl.clone();
       loginUrl.pathname = ADMIN_LOGIN_PATH;
+      loginUrl.search = "";
+      loginUrl.searchParams.set("setup", "required");
+      return NextResponse.redirect(loginUrl);
+    }
+    if (isAccountRoute) {
+      const loginUrl = request.nextUrl.clone();
+      loginUrl.pathname = CUSTOMER_LOGIN_PATH;
       loginUrl.search = "";
       loginUrl.searchParams.set("setup", "required");
       return NextResponse.redirect(loginUrl);
@@ -61,13 +71,19 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
+  if (isAccountRoute && !user) {
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = CUSTOMER_LOGIN_PATH;
+    loginUrl.search = "";
+    loginUrl.searchParams.set("next", `${pathname}${search}`);
+    return NextResponse.redirect(loginUrl);
+  }
+
   return response;
 }
 
 export const config = {
   matcher: [
-    "/admin/:path*",
-    "/account/:path*",
-    "/checkout/:path*",
+    "/((?!_next/static|_next/image|favicon.ico|images/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

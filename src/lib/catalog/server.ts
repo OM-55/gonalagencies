@@ -555,6 +555,41 @@ export async function getPublishedProductsForCompare(
     .filter((item): item is ProductDetailData => Boolean(item));
 }
 
+export async function getPublishedProductsByIds(
+  ids: string[]
+): Promise<PublishedProductListItem[]> {
+  const cleanIds = Array.from(
+    new Set(
+      ids
+        .map((id) => id.trim())
+        .filter((id) => /^[0-9a-fA-F-]{36}$/.test(id))
+    )
+  ).slice(0, 50);
+
+  if (cleanIds.length === 0 || !isSupabaseConfigured()) return [];
+  const client = createPublicCatalogClient();
+  if (!client) return [];
+
+  const { data, error } = await client
+    .from("products")
+    .select(PRODUCT_LIST_SELECT)
+    .eq("status", "published")
+    .in("id", cleanIds);
+
+  if (error || !data) return [];
+
+  const byId = new Map(
+    (data as RawProductRow[]).map((row) => [
+      row.id,
+      mapProductRowToListItem(row),
+    ])
+  );
+
+  return cleanIds
+    .map((id) => byId.get(id))
+    .filter((item): item is PublishedProductListItem => Boolean(item));
+}
+
 export async function queryPublishedCatalogue(
   filters: CatalogueFilterParams
 ): Promise<{

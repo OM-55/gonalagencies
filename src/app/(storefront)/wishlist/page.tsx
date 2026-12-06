@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Heart } from "lucide-react";
+import { ArrowRight, CheckCircle2, Heart, LogIn } from "lucide-react";
 import { ProductCard } from "@/components/storefront/product-card";
 import { useStorefrontState } from "@/components/storefront/storefront-state-provider";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
 export default function WishlistPage() {
   const {
+    customer,
     wishlistItems,
     addToCart,
     toggleWishlist,
@@ -20,13 +22,31 @@ export default function WishlistPage() {
 
   return (
     <div className="mx-auto max-w-[1360px] space-y-8 px-4 py-8 sm:py-10 lg:px-6">
-      <div className="border-b border-line pb-5">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-primary">
-          Saved Items
-        </p>
-        <h1 className="font-display text-3xl font-bold text-ink-primary">
-          Your Wishlist ({wishlistItems.length})
-        </h1>
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-5">
+        <div className="space-y-1">
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-primary">
+            Saved Items
+          </p>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-display text-3xl font-bold text-ink-primary">
+              Your Wishlist ({wishlistItems.length})
+            </h1>
+            {customer && (
+              <Badge variant="success" className="gap-1">
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Synced to Account</span>
+              </Badge>
+            )}
+          </div>
+        </div>
+        {!customer && (
+          <Button asChild variant="outline" size="sm">
+            <Link href="/login?next=/wishlist">
+              <LogIn className="h-4 w-4" aria-hidden="true" />
+              <span>Sign In to Sync Wishlist</span>
+            </Link>
+          </Button>
+        )}
       </div>
 
       {wishlistItems.length === 0 ? (

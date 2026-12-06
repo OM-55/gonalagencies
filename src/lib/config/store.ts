@@ -49,6 +49,12 @@ export interface HomepageBannerConfig {
   mobileImageUrl: string | null;
 }
 
+export interface StorefrontCustomerSummary {
+  userId: string;
+  email: string;
+  fullName: string | null;
+}
+
 export interface ProductCardData {
   id: string;
   slug: string;

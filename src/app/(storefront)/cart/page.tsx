@@ -4,8 +4,10 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
+  CheckCircle2,
   Heart,
   ImageIcon,
+  LogIn,
   Minus,
   Plus,
   ShieldCheck,
@@ -13,12 +15,14 @@ import {
   Trash2,
 } from "lucide-react";
 import { useStorefrontState } from "@/components/storefront/storefront-state-provider";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { formatINR } from "@/lib/utils";
 
 export default function CartPage() {
   const {
+    customer,
     cartItems,
     cartCount,
     cartSubtotal,
@@ -32,20 +36,38 @@ export default function CartPage() {
   return (
     <div className="mx-auto max-w-[1360px] space-y-8 px-4 py-8 sm:py-10 lg:px-6">
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-5">
-        <div>
+        <div className="space-y-1">
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-primary">
             Shopping Cart
           </p>
-          <h1 className="font-display text-3xl font-bold text-ink-primary">
-            Your Cart ({cartCount})
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-display text-3xl font-bold text-ink-primary">
+              Your Cart ({cartCount})
+            </h1>
+            {customer && (
+              <Badge variant="success" className="gap-1">
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Synced to Account</span>
+              </Badge>
+            )}
+          </div>
         </div>
-        {cartItems.length > 0 && (
-          <Button variant="outline" size="sm" onClick={clearCart}>
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
-            <span>Clear Cart</span>
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {!customer && (
+            <Button asChild variant="outline" size="sm">
+              <Link href="/login?next=/cart">
+                <LogIn className="h-4 w-4" aria-hidden="true" />
+                <span>Sign In to Sync Cart</span>
+              </Link>
+            </Button>
+          )}
+          {cartItems.length > 0 && (
+            <Button variant="outline" size="sm" onClick={clearCart}>
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              <span>Clear Cart</span>
+            </Button>
+          )}
+        </div>
       </div>
 
       {cartItems.length === 0 ? (

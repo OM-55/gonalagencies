@@ -1,0 +1,138 @@
+import "server-only";
+
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import type { SupabaseClient, User } from "@supabase/supabase-js";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+export interface CustomerSession {
+  userId: string;
+  email: string;
+  fullName: string | null;
+  phone: string | null;
+  emailVerified: boolean;
+}
+
+export interface StorefrontCustomerSummary {
+  userId: string;
+  email: string;
+  fullName: string | null;
+}
+
+/**
+ * Allows only safe relative storefront paths and explicitly blocks
+ * open redirects and `/admin` routes to maintain strict auth separation.
+ */
+export function getSafeCustomerRedirect(
+  rawNext: string | undefined,
+  fallback = "/account"
+): string {
+  if (!rawNext) return fallback;
+  const trimmed = rawNext.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) {
+    return fallback;
+  }
+  if (trimmed === "/admin" || trimmed.startsWith("/admin/")) {
+    return fallback;
+  }
+  if (
+    trimmed.startsWith("/login") ||
+    trimmed.startsWith("/register") ||
+    trimmed.startsWith("/auth/")
+  ) {
+    return fallback;
+  }
+  return trimmed;
+}
+
+/**
+ * Resolves the canonical public origin for email verification and password reset links
+ * across both localhost development and Vercel Production deployments.
+ */
+export async function getPublicOrigin(): Promise<string> {
+  const hdrs = await headers();
+  const forwardedHost = hdrs.get("x-forwarded-host");
+  const host = forwardedHost || hdrs.get("host");
+  const proto =
+    hdrs.get("x-forwarded-proto") ||
+    (host?.startsWith("localhost") || host?.startsWith("127.0.0.1")
+      ? "http"
+      : "https");
+
+  if (host) {
+    return `${proto}://${host}`;
+  }
+
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (configured) {
+    return configured.replace(/\/$/, "");
+  }
+
+  return "http://localhost:3000";
+}
+
+/**
+ * Resolves the currently signed-in customer session using Supabase Auth `getUser()`
+ * and loads their profile under their own RLS JWT (`auth.uid() = id`).
+ */
+export async function getCustomerSession(
+  existingClient?: SupabaseClient,
+  authenticatedUser?: User
+): Promise<CustomerSession | null> {
+  if (!isSupabaseConfigured()) {
+    return null;
+  }
+
+  const supabase = existingClient ?? (await createSupabaseServerClient());
+
+  let user = authenticatedUser ?? null;
+  if (!user) {
+    const {
+      data: { user: fetchedUser },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !fetchedUser) {
+      return null;
+    }
+    user = fetchedUser;
+  }
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("email, full_name, phone")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  const metaName =
+    typeof user.user_metadata?.full_name === "string"
+      ? user.user_metadata.full_name
+      : null;
+  const metaPhone =
+    typeof user.user_metadata?.phone === "string"
+      ? user.user_metadata.phone
+      : null;
+
+  return {
+    userId: user.id,
+    email: profile?.email || user.email || "",
+    fullName: profile?.full_name?.trim() || metaName?.trim() || null,
+    phone: profile?.phone?.trim() || metaPhone?.trim() || null,
+    emailVerified: Boolean(user.email_confirmed_at),
+  };
+}
+
+/**
+ * Server-side route guard for protected customer routes (`/account/*`).
+ */
+export async function requireCustomerSession(
+  nextPath = "/account"
+): Promise<CustomerSession> {
+  const session = await getCustomerSession();
+  if (!session) {
+    const safeNext = getSafeCustomerRedirect(nextPath, "/account");
+    redirect(`/login?next=${encodeURIComponent(safeNext)}`);
+  }
+  return session;
+}

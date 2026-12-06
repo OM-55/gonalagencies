@@ -12,6 +12,8 @@ import {
   Heart,
   LayoutGrid,
   Loader2,
+  LogIn,
+  LogOut,
   MapPin,
   Menu,
   Phone,
@@ -19,8 +21,10 @@ import {
   Search,
   ShoppingCart,
   Store,
+  User,
   X,
 } from "lucide-react";
+import { signOutCustomerAction } from "@/app/(storefront)/(auth)/actions";
 import type { CategoryNavItem, StoreBrandConfig } from "@/lib/config/store";
 import { BrandMark } from "./brand-mark";
 import { CategoryIcon } from "./category-icon";
@@ -61,8 +65,9 @@ export function StorefrontHeader({
   categories: readonly CategoryNavItem[];
 }) {
   const router = useRouter();
-  const { cartCount, wishlistIds, compareIds, setCartDrawerOpen } =
+  const { customer, cartCount, wishlistIds, compareIds, setCartDrawerOpen } =
     useStorefrontState();
+  const customerFirstName = customer?.fullName?.split(/\s+/)[0] || "Account";
   const activeCategories = React.useMemo(
     () => categories.filter((c) => c.isActive),
     [categories]
@@ -424,6 +429,55 @@ export function StorefrontHeader({
                 </nav>
 
                 <div className="space-y-2 border-t border-line pt-4">
+                  {customer ? (
+                    <>
+                      <Button
+                        asChild
+                        variant="primary"
+                        className="w-full justify-start"
+                      >
+                        <Link
+                          href="/account"
+                          onClick={() => setDrawerOpen(false)}
+                        >
+                          <User className="h-4 w-4" aria-hidden="true" />
+                          <span>My Account ({customerFirstName})</span>
+                        </Link>
+                      </Button>
+                      <form action={signOutCustomerAction}>
+                        <Button
+                          type="submit"
+                          variant="outline"
+                          onClick={() => setDrawerOpen(false)}
+                          className="w-full justify-start"
+                        >
+                          <LogOut className="h-4 w-4" aria-hidden="true" />
+                          <span>Sign Out</span>
+                        </Button>
+                      </form>
+                    </>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button asChild variant="accent" size="sm">
+                        <Link
+                          href="/login"
+                          onClick={() => setDrawerOpen(false)}
+                        >
+                          <LogIn className="h-4 w-4" aria-hidden="true" />
+                          <span>Sign In</span>
+                        </Link>
+                      </Button>
+                      <Button asChild variant="outline" size="sm">
+                        <Link
+                          href="/register"
+                          onClick={() => setDrawerOpen(false)}
+                        >
+                          <span>Register</span>
+                        </Link>
+                      </Button>
+                    </div>
+                  )}
+
                   <Button asChild variant="outline" className="w-full justify-start">
                     <Link href={compareHref} onClick={() => setDrawerOpen(false)}>
                       <Scale className="h-4 w-4" aria-hidden="true" />
@@ -503,6 +557,28 @@ export function StorefrontHeader({
           <div className="md:hidden">
             <ColorModeToggle compact />
           </div>
+
+          {customer ? (
+            <Link
+              href="/account"
+              aria-label="My customer account"
+              className="hidden min-h-[44px] items-center gap-1.5 rounded-token-md px-3 text-sm font-semibold text-ink-primary transition-colors hover:bg-subtle md:inline-flex"
+            >
+              <User className="h-5 w-5 text-brand-primary" aria-hidden="true" />
+              <span className="max-w-[110px] truncate hidden lg:inline">
+                {customerFirstName}
+              </span>
+            </Link>
+          ) : (
+            <Link
+              href="/login"
+              aria-label="Sign in to customer account"
+              className="hidden min-h-[44px] items-center gap-1.5 rounded-token-md px-3 text-sm font-semibold text-ink-primary transition-colors hover:bg-subtle md:inline-flex"
+            >
+              <LogIn className="h-5 w-5" aria-hidden="true" />
+              <span className="hidden lg:inline">Sign In</span>
+            </Link>
+          )}
 
           <Link
             href={compareHref}

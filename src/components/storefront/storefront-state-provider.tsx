@@ -16,7 +16,10 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import type { ProductCardData } from "@/lib/config/store";
+import type {
+  ProductCardData,
+  StorefrontCustomerSummary,
+} from "@/lib/config/store";
 import { getStockStatus } from "@/lib/catalog/stock";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
@@ -32,9 +35,12 @@ export interface CartLineItem {
 const CART_STORAGE_KEY = "gonal_cart_v1";
 const WISHLIST_STORAGE_KEY = "gonal_wishlist_v1";
 const COMPARE_STORAGE_KEY = "gonal_compare_v1";
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MAX_COMPARE_ITEMS = 3;
 
 interface StorefrontStateContextValue {
+  customer: StorefrontCustomerSummary | null;
   cartItems: CartLineItem[];
   cartCount: number;
   cartSubtotal: number;
@@ -61,11 +67,15 @@ const StorefrontStateContext =
   React.createContext<StorefrontStateContextValue | null>(null);
 
 export function StorefrontStateProvider({
+  initialCustomer = null,
   children,
 }: {
+  initialCustomer?: StorefrontCustomerSummary | null;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const [customer, setCustomer] =
+    React.useState<StorefrontCustomerSummary | null>(initialCustomer);
   const [cartItems, setCartItems] = React.useState<CartLineItem[]>([]);
   const [wishlistItems, setWishlistItems] = React.useState<ProductCardData[]>(
     []
@@ -79,19 +89,32 @@ export function StorefrontStateProvider({
   const toastTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
     null
   );
+  const syncedUserIdRef = React.useRef<string | null>(null);
+  const cartItemsRef = React.useRef<CartLineItem[]>([]);
 
   React.useEffect(() => {
+    cartItemsRef.current = cartItems;
+  }, [cartItems]);
+
+  React.useEffect(() => {
+    setCustomer(initialCustomer);
+  }, [initialCustomer]);
+
+  const showToast = React.useCallback((message: string) => {
+    setToastText(message);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToastText(null), 2600);
+  }, []);
+
+  React.useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  // Load Compare list from localStorage once on mount
+  React.useEffect(() => {
     try {
-      const savedCart = window.localStorage.getItem(CART_STORAGE_KEY);
-      if (savedCart) {
-        const parsed = JSON.parse(savedCart) as CartLineItem[];
-        if (Array.isArray(parsed)) setCartItems(parsed);
-      }
-      const savedWishlist = window.localStorage.getItem(WISHLIST_STORAGE_KEY);
-      if (savedWishlist) {
-        const parsed = JSON.parse(savedWishlist) as ProductCardData[];
-        if (Array.isArray(parsed)) setWishlistItems(parsed);
-      }
       const savedCompare = window.localStorage.getItem(COMPARE_STORAGE_KEY);
       if (savedCompare) {
         const parsed = JSON.parse(savedCompare) as ProductCardData[];
@@ -100,23 +123,159 @@ export function StorefrontStateProvider({
         }
       }
     } catch {
-      // Ignore malformed local storage
-    } finally {
-      setHydrated(true);
+      // Ignore malformed compare storage
     }
   }, []);
 
+  // Hydrate Guest (localStorage) OR Authenticated Customer (PostgreSQL + Guest Merge)
   React.useEffect(() => {
-    if (!hydrated) return;
+    let cancelled = false;
+
+    const loadGuestState = () => {
+      try {
+        const savedCart = window.localStorage.getItem(CART_STORAGE_KEY);
+        if (savedCart) {
+          const parsed = JSON.parse(savedCart) as CartLineItem[];
+          setCartItems(Array.isArray(parsed) ? parsed : []);
+        } else {
+          setCartItems([]);
+        }
+        const savedWishlist = window.localStorage.getItem(WISHLIST_STORAGE_KEY);
+        if (savedWishlist) {
+          const parsed = JSON.parse(savedWishlist) as ProductCardData[];
+          setWishlistItems(Array.isArray(parsed) ? parsed : []);
+        } else {
+          setWishlistItems([]);
+        }
+      } catch {
+        setCartItems([]);
+        setWishlistItems([]);
+      } finally {
+        if (!cancelled) setHydrated(true);
+      }
+    };
+
+    if (!customer) {
+      syncedUserIdRef.current = null;
+      loadGuestState();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    // Authenticated customer: merge any guest localStorage items once, then hydrate from DB
+    if (syncedUserIdRef.current === customer.userId) {
+      setHydrated(true);
+      return () => {
+        cancelled = true;
+      };
+    }
+    syncedUserIdRef.current = customer.userId;
+
+    const syncCustomerAccount = async () => {
+      try {
+        let guestCartPayload: { productId: string; quantity: number }[] = [];
+        let guestWishlistIds: string[] = [];
+
+        try {
+          const rawCart = window.localStorage.getItem(CART_STORAGE_KEY);
+          if (rawCart) {
+            const parsed = JSON.parse(rawCart) as CartLineItem[];
+            if (Array.isArray(parsed)) {
+              guestCartPayload = parsed
+                .filter(
+                  (line) =>
+                    line?.product &&
+                    !line.product.isDemoFixture &&
+                    UUID_REGEX.test(line.product.id) &&
+                    typeof line.quantity === "number" &&
+                    line.quantity > 0
+                )
+                .map((line) => ({
+                  productId: line.product.id,
+                  quantity: Math.min(20, Math.floor(line.quantity)),
+                }));
+            }
+          }
+          const rawWish = window.localStorage.getItem(WISHLIST_STORAGE_KEY);
+          if (rawWish) {
+            const parsed = JSON.parse(rawWish) as ProductCardData[];
+            if (Array.isArray(parsed)) {
+              guestWishlistIds = parsed
+                .filter(
+                  (item) =>
+                    item && !item.isDemoFixture && UUID_REGEX.test(item.id)
+                )
+                .map((item) => item.id);
+            }
+          }
+        } catch {
+          // Ignore malformed guest storage
+        }
+
+        const hasGuestItems =
+          guestCartPayload.length > 0 || guestWishlistIds.length > 0;
+
+        const res = hasGuestItems
+          ? await fetch("/api/customer/sync", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                action: "merge",
+                cart: guestCartPayload,
+                wishlist: guestWishlistIds,
+              }),
+            })
+          : await fetch("/api/customer/sync", { cache: "no-store" });
+
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          authenticated?: boolean;
+          cartItems?: CartLineItem[];
+          wishlistItems?: ProductCardData[];
+        };
+
+        if (cancelled) return;
+        if (data.authenticated) {
+          setCartItems(data.cartItems ?? []);
+          setWishlistItems(data.wishlistItems ?? []);
+
+          if (hasGuestItems) {
+            try {
+              window.localStorage.removeItem(CART_STORAGE_KEY);
+              window.localStorage.removeItem(WISHLIST_STORAGE_KEY);
+            } catch {
+              // Ignore storage cleanup errors
+            }
+            showToast("Saved your guest items to your account");
+          }
+        }
+      } catch {
+        // Keep current state on transient network failure
+      } finally {
+        if (!cancelled) setHydrated(true);
+      }
+    };
+
+    void syncCustomerAccount();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [customer, showToast]);
+
+  // Persist to localStorage ONLY for guest visitors (prevents leaking authenticated user data across sessions)
+  React.useEffect(() => {
+    if (!hydrated || customer) return;
     try {
       window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cartItems));
     } catch {
       // Ignore storage quota errors
     }
-  }, [cartItems, hydrated]);
+  }, [cartItems, hydrated, customer]);
 
   React.useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || customer) return;
     try {
       window.localStorage.setItem(
         WISHLIST_STORAGE_KEY,
@@ -125,7 +284,7 @@ export function StorefrontStateProvider({
     } catch {
       // Ignore storage quota errors
     }
-  }, [wishlistItems, hydrated]);
+  }, [wishlistItems, hydrated, customer]);
 
   React.useEffect(() => {
     if (!hydrated) return;
@@ -139,17 +298,30 @@ export function StorefrontStateProvider({
     }
   }, [compareItems, hydrated]);
 
-  const showToast = React.useCallback((message: string) => {
-    setToastText(message);
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => setToastText(null), 2600);
-  }, []);
-
-  React.useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    };
-  }, []);
+  const sendCustomerSync = React.useCallback(
+    async (payload: Record<string, unknown>) => {
+      try {
+        const res = await fetch("/api/customer/sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          authenticated?: boolean;
+          cartItems?: CartLineItem[];
+          wishlistItems?: ProductCardData[];
+        };
+        if (data.authenticated) {
+          if (data.cartItems) setCartItems(data.cartItems);
+          if (data.wishlistItems) setWishlistItems(data.wishlistItems);
+        }
+      } catch {
+        // Optimistic UI stays intact on transient error
+      }
+    },
+    []
+  );
 
   const toggleWishlist = React.useCallback(
     (product: ProductCardData) => {
@@ -164,8 +336,15 @@ export function StorefrontStateProvider({
           ? prev.filter((item) => item.id !== product.id)
           : [...prev, product];
       });
+
+      if (customer && !product.isDemoFixture && UUID_REGEX.test(product.id)) {
+        void sendCustomerSync({
+          action: "wishlist_toggle",
+          productId: product.id,
+        });
+      }
     },
-    [showToast]
+    [customer, sendCustomerSync, showToast]
   );
 
   const toggleCompare = React.useCallback(
@@ -182,7 +361,9 @@ export function StorefrontStateProvider({
           );
           return prev;
         }
-        showToast(`Added "${product.title}" to compare (${prev.length + 1}/${MAX_COMPARE_ITEMS})`);
+        showToast(
+          `Added "${product.title}" to compare (${prev.length + 1}/${MAX_COMPARE_ITEMS})`
+        );
         return [...prev, product];
       });
     },
@@ -199,9 +380,14 @@ export function StorefrontStateProvider({
 
   const addToCart = React.useCallback(
     (product: ProductCardData) => {
+      const existing = cartItemsRef.current.find(
+        (line) => line.product.id === product.id
+      );
+      const nextQty = Math.min(20, (existing?.quantity ?? 0) + 1);
+
       setCartItems((prev) => {
-        const existing = prev.find((line) => line.product.id === product.id);
-        if (existing) {
+        const found = prev.find((line) => line.product.id === product.id);
+        if (found) {
           return prev.map((line) =>
             line.product.id === product.id
               ? { ...line, quantity: Math.min(20, line.quantity + 1) }
@@ -211,33 +397,61 @@ export function StorefrontStateProvider({
         return [...prev, { product, quantity: 1 }];
       });
       showToast(`Added "${product.title}" to cart`);
+
+      if (customer && !product.isDemoFixture && UUID_REGEX.test(product.id)) {
+        void sendCustomerSync({
+          action: "cart_set",
+          productId: product.id,
+          quantity: nextQty,
+        });
+      }
     },
-    [showToast]
+    [customer, sendCustomerSync, showToast]
   );
 
   const updateCartQuantity = React.useCallback(
     (productId: string, nextQty: number) => {
+      const clamped = Math.min(20, nextQty);
       setCartItems((prev) => {
-        if (nextQty <= 0) {
+        if (clamped <= 0) {
           return prev.filter((line) => line.product.id !== productId);
         }
         return prev.map((line) =>
           line.product.id === productId
-            ? { ...line, quantity: Math.min(20, nextQty) }
+            ? { ...line, quantity: clamped }
             : line
         );
       });
+
+      if (customer && UUID_REGEX.test(productId)) {
+        void sendCustomerSync(
+          clamped <= 0
+            ? { action: "cart_remove", productId }
+            : { action: "cart_set", productId, quantity: clamped }
+        );
+      }
     },
-    []
+    [customer, sendCustomerSync]
   );
 
-  const removeFromCart = React.useCallback((productId: string) => {
-    setCartItems((prev) => prev.filter((line) => line.product.id !== productId));
-  }, []);
+  const removeFromCart = React.useCallback(
+    (productId: string) => {
+      setCartItems((prev) =>
+        prev.filter((line) => line.product.id !== productId)
+      );
+      if (customer && UUID_REGEX.test(productId)) {
+        void sendCustomerSync({ action: "cart_remove", productId });
+      }
+    },
+    [customer, sendCustomerSync]
+  );
 
   const clearCart = React.useCallback(() => {
     setCartItems([]);
-  }, []);
+    if (customer) {
+      void sendCustomerSync({ action: "cart_clear" });
+    }
+  }, [customer, sendCustomerSync]);
 
   const openQuickView = React.useCallback((product: ProductCardData) => {
     setQuickViewProduct(product);
@@ -301,6 +515,7 @@ export function StorefrontStateProvider({
   return (
     <StorefrontStateContext.Provider
       value={{
+        customer,
         cartItems,
         cartCount,
         cartSubtotal,
