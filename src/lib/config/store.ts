@@ -62,6 +62,9 @@ export interface ProductCardData {
   offerPrice: number | null;
   mrp: number | null;
   inStock: boolean;
+  stockQty?: number;
+  lowStockThreshold?: number;
+  allowBackorder?: boolean;
   availabilityLabel?: string;
   badges?: string[];
   deliverySummary: string | null;

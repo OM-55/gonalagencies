@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
-  CheckCircle2,
   ImageIcon,
   Loader2,
   Plus,
@@ -24,6 +23,7 @@ import { useStorefrontState } from "./storefront-state-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { getStockStatus } from "@/lib/catalog/stock";
 import { calculateDiscountPercent, cn, formatINR } from "@/lib/utils";
 
 const MAX_COMPARE = 3;
@@ -35,6 +35,12 @@ function detailToCard(product: ProductDetailData): ProductCardData {
     .filter((s) => s.isHighlight)
     .slice(0, 3)
     .map((s) => `${s.specKey}: ${s.specValue}`);
+  const stockStatus = getStockStatus({
+    inStock: product.inStock,
+    stockQty: product.stockQty,
+    lowStockThreshold: product.lowStockThreshold,
+    allowBackorder: product.allowBackorder,
+  });
 
   return {
     id: product.id,
@@ -48,6 +54,10 @@ function detailToCard(product: ProductDetailData): ProductCardData {
     mrp: product.mrp,
     offerPrice: product.sellingPrice,
     inStock: product.inStock,
+    stockQty: product.stockQty,
+    lowStockThreshold: product.lowStockThreshold,
+    allowBackorder: product.allowBackorder,
+    availabilityLabel: stockStatus.label,
     deliverySummary: product.deliveryInfo,
   };
 }
@@ -224,14 +234,14 @@ export function CompareClient({
       },
       {
         label: "Availability",
-        values: products.map((p) =>
-          p.inStock
-            ? p.stockQty <= 3
-              ? `In Stock (${p.stockQty} left)`
-              : "In Stock"
-            : p.allowBackorder
-              ? "Available on Order"
-              : "Out of Stock"
+        values: products.map(
+          (p) =>
+            getStockStatus({
+              inStock: p.inStock,
+              stockQty: p.stockQty,
+              lowStockThreshold: p.lowStockThreshold,
+              allowBackorder: p.allowBackorder,
+            }).label
         ),
       },
       {
@@ -414,6 +424,12 @@ export function CompareClient({
                       0,
                       product.mrp - product.sellingPrice
                     );
+                    const stockStatus = getStockStatus({
+                      inStock: product.inStock,
+                      stockQty: product.stockQty,
+                      lowStockThreshold: product.lowStockThreshold,
+                      allowBackorder: product.allowBackorder,
+                    });
 
                     return (
                       <th
@@ -495,7 +511,7 @@ export function CompareClient({
                                 type="button"
                                 size="sm"
                                 variant="accent"
-                                disabled={!product.inStock && !product.allowBackorder}
+                                disabled={!stockStatus.canAddToCart}
                                 onClick={() => addToCart(detailToCard(product))}
                                 className="w-full"
                               >
@@ -503,13 +519,7 @@ export function CompareClient({
                                   className="h-4 w-4"
                                   aria-hidden="true"
                                 />
-                                <span>
-                                  {product.inStock
-                                    ? "Add to Cart"
-                                    : product.allowBackorder
-                                      ? "Order on Request"
-                                      : "Out of Stock"}
-                                </span>
+                                <span>{stockStatus.ctaLabel}</span>
                               </Button>
                               <Button
                                 asChild
@@ -565,25 +575,53 @@ export function CompareClient({
                     >
                       {row.label}
                     </th>
-                    {row.values.map((val, idx) => (
-                      <td
-                        key={`${row.label}-${idx}`}
-                        className="border-r border-line px-4 py-3 text-sm text-ink-primary last:border-r-0"
-                      >
-                        {row.label === "Availability" &&
-                        val.startsWith("In Stock") ? (
-                          <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400">
-                            <CheckCircle2
-                              className="h-4 w-4 shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span>{val}</span>
-                          </span>
-                        ) : (
-                          val
-                        )}
-                      </td>
-                    ))}
+                    {row.values.map((val, idx) => {
+                      const colProduct = products[idx];
+                      const colStock =
+                        row.label === "Availability" && colProduct
+                          ? getStockStatus({
+                              inStock: colProduct.inStock,
+                              stockQty: colProduct.stockQty,
+                              lowStockThreshold: colProduct.lowStockThreshold,
+                              allowBackorder: colProduct.allowBackorder,
+                            })
+                          : null;
+
+                      return (
+                        <td
+                          key={`${row.label}-${idx}`}
+                          className="border-r border-line px-4 py-3 text-sm text-ink-primary last:border-r-0"
+                        >
+                          {colStock ? (
+                            <span
+                              className={cn(
+                                "inline-flex items-center gap-2 font-semibold",
+                                colStock.tone === "success"
+                                  ? "text-status-success"
+                                  : colStock.tone === "warning"
+                                    ? "text-status-warning"
+                                    : "text-status-danger"
+                              )}
+                            >
+                              <span
+                                className={cn(
+                                  "h-2 w-2 shrink-0 rounded-full",
+                                  colStock.tone === "success"
+                                    ? "bg-status-success"
+                                    : colStock.tone === "warning"
+                                      ? "bg-status-warning"
+                                      : "bg-status-danger"
+                                )}
+                                aria-hidden="true"
+                              />
+                              <span>{colStock.label}</span>
+                            </span>
+                          ) : (
+                            val
+                          )}
+                        </td>
+                      );
+                    })}
                     {products.length < MAX_COMPARE && (
                       <td className="bg-subtle/20 px-4 py-3 text-ink-secondary">
                         —

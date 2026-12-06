@@ -10,6 +10,7 @@ import {
 } from "@/lib/config/store";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getStockStatus } from "@/lib/catalog/stock";
 import { calculateDiscountPercent } from "@/lib/utils";
 
 export const CATALOG_CACHE_TAGS = {
@@ -71,6 +72,7 @@ export interface ProductDetailData {
   installationInfo: string | null;
   inStock: boolean;
   stockQty: number;
+  lowStockThreshold: number;
   allowBackorder: boolean;
   isFeatured: boolean;
   isBestseller: boolean;
@@ -268,8 +270,16 @@ interface RawProductRow {
       }[]
     | null;
   inventory:
-    | { stock_qty: number; allow_backorder: boolean }
-    | { stock_qty: number; allow_backorder: boolean }[]
+    | {
+        stock_qty: number;
+        low_stock_threshold?: number | null;
+        allow_backorder: boolean;
+      }
+    | {
+        stock_qty: number;
+        low_stock_threshold?: number | null;
+        allow_backorder: boolean;
+      }[]
     | null;
 }
 
@@ -321,7 +331,15 @@ function mapProductRowToListItem(row: RawProductRow): PublishedProductListItem {
   else if (row.is_featured) badges.push("Featured");
 
   const stockQty = invRel?.stock_qty ?? 0;
-  const inStock = stockQty > 0 || Boolean(invRel?.allow_backorder);
+  const lowStockThreshold = invRel?.low_stock_threshold ?? 3;
+  const allowBackorder = Boolean(invRel?.allow_backorder);
+  const inStock = stockQty > 0 || allowBackorder;
+  const stockStatus = getStockStatus({
+    inStock,
+    stockQty,
+    lowStockThreshold,
+    allowBackorder,
+  });
 
   return {
     id: row.id,
@@ -338,7 +356,10 @@ function mapProductRowToListItem(row: RawProductRow): PublishedProductListItem {
     offerPrice: Number(row.selling_price),
     mrp: Number(row.mrp),
     inStock,
-    availabilityLabel: inStock ? "In Stock" : "Out of Stock",
+    stockQty,
+    lowStockThreshold,
+    allowBackorder,
+    availabilityLabel: stockStatus.label,
     badges,
     deliverySummary: row.delivery_info ?? null,
     isDemoFixture: false,
@@ -348,7 +369,6 @@ function mapProductRowToListItem(row: RawProductRow): PublishedProductListItem {
     isClearance: row.is_clearance,
     modelNumber: row.model_number,
     sku: row.sku,
-    stockQty,
     createdAt: row.created_at,
   };
 }
@@ -375,6 +395,7 @@ function mapProductRowToDetail(row: RawProductRow): ProductDetailData {
   );
 
   const stockQty = invRel?.stock_qty ?? 0;
+  const lowStockThreshold = invRel?.low_stock_threshold ?? 3;
   const allowBackorder = Boolean(invRel?.allow_backorder);
 
   return {
@@ -398,6 +419,7 @@ function mapProductRowToDetail(row: RawProductRow): ProductDetailData {
     installationInfo: row.installation_info ?? null,
     inStock: stockQty > 0 || allowBackorder,
     stockQty,
+    lowStockThreshold,
     allowBackorder,
     isFeatured: row.is_featured,
     isBestseller: row.is_bestseller,
@@ -428,7 +450,7 @@ const PRODUCT_LIST_SELECT = `
   brands(name, slug),
   product_images(url, is_primary, sort_order),
   product_specifications(spec_key, spec_value, is_highlight, sort_order),
-  inventory(stock_qty, allow_backorder)
+  inventory(stock_qty, low_stock_threshold, allow_backorder)
 `;
 
 const PRODUCT_DETAIL_SELECT = `
@@ -440,7 +462,7 @@ const PRODUCT_DETAIL_SELECT = `
   brands(name, slug),
   product_images(id, url, alt_text, is_primary, sort_order),
   product_specifications(id, spec_group, spec_key, spec_value, is_highlight, sort_order),
-  inventory(stock_qty, allow_backorder)
+  inventory(stock_qty, low_stock_threshold, allow_backorder)
 `;
 
 const fetchPublishedProductsCached = unstable_cache(

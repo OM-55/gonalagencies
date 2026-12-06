@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import type { ProductCardData } from "@/lib/config/store";
+import { getStockStatus } from "@/lib/catalog/stock";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
@@ -283,6 +284,14 @@ export function StorefrontStateProvider({
           quickViewProduct.offerPrice
         )
       : 0;
+  const quickStockStatus = quickViewProduct
+    ? getStockStatus({
+        inStock: quickViewProduct.inStock,
+        stockQty: quickViewProduct.stockQty,
+        lowStockThreshold: quickViewProduct.lowStockThreshold,
+        allowBackorder: quickViewProduct.allowBackorder,
+      })
+    : null;
 
   const compareHref =
     compareIds.length > 0
@@ -537,6 +546,33 @@ export function StorefrontStateProvider({
                       </p>
                     </div>
                   )}
+                  {quickStockStatus && (
+                    <div className="mt-2.5 border-t border-line pt-2 text-xs">
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1.5 font-semibold",
+                          quickStockStatus.tone === "success"
+                            ? "text-status-success"
+                            : quickStockStatus.tone === "warning"
+                              ? "text-status-warning"
+                              : "text-status-danger"
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "h-1.5 w-1.5 rounded-full",
+                            quickStockStatus.tone === "success"
+                              ? "bg-status-success"
+                              : quickStockStatus.tone === "warning"
+                                ? "bg-status-warning"
+                                : "bg-status-danger"
+                          )}
+                          aria-hidden="true"
+                        />
+                        {quickStockStatus.label}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {quickViewProduct.highlights &&
@@ -559,14 +595,14 @@ export function StorefrontStateProvider({
                     <Button
                       variant="accent"
                       className="flex-1"
-                      disabled={!quickViewProduct.inStock}
+                      disabled={!(quickStockStatus?.canAddToCart ?? quickViewProduct.inStock)}
                       onClick={() => {
                         addToCart(quickViewProduct);
                         setQuickViewProduct(null);
                       }}
                     >
                       <ShoppingCart className="h-4 w-4" aria-hidden="true" />
-                      <span>Add to Cart</span>
+                      <span>{quickStockStatus?.ctaLabel ?? "Add to Cart"}</span>
                     </Button>
                     <Button
                       variant="outline"

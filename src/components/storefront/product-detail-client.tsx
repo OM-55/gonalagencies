@@ -24,6 +24,7 @@ import { useStorefrontState } from "./storefront-state-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { getStockStatus } from "@/lib/catalog/stock";
 import { calculateDiscountPercent, cn, formatINR } from "@/lib/utils";
 
 function detailToCardData(product: ProductDetailData): ProductCardData {
@@ -32,6 +33,13 @@ function detailToCardData(product: ProductDetailData): ProductCardData {
   else if (product.isNewArrival) badges.push("New Arrival");
   else if (product.isClearance) badges.push("Clearance");
   else if (product.isFeatured) badges.push("Featured");
+
+  const stockStatus = getStockStatus({
+    inStock: product.inStock,
+    stockQty: product.stockQty,
+    lowStockThreshold: product.lowStockThreshold,
+    allowBackorder: product.allowBackorder,
+  });
 
   return {
     id: product.id,
@@ -49,7 +57,10 @@ function detailToCardData(product: ProductDetailData): ProductCardData {
     offerPrice: product.sellingPrice,
     mrp: product.mrp,
     inStock: product.inStock,
-    availabilityLabel: product.inStock ? "In Stock" : "Out of Stock",
+    stockQty: product.stockQty,
+    lowStockThreshold: product.lowStockThreshold,
+    allowBackorder: product.allowBackorder,
+    availabilityLabel: stockStatus.label,
     badges,
     deliverySummary: product.deliveryInfo,
     isDemoFixture: false,
@@ -77,6 +88,24 @@ export function ProductDetailClient({
 
   const saved = isWishlisted(product.id);
   const comparing = isComparing(product.id);
+  const stockStatus = getStockStatus({
+    inStock: product.inStock,
+    stockQty: product.stockQty,
+    lowStockThreshold: product.lowStockThreshold,
+    allowBackorder: product.allowBackorder,
+  });
+  const stockToneText =
+    stockStatus.tone === "success"
+      ? "text-status-success"
+      : stockStatus.tone === "warning"
+        ? "text-status-warning"
+        : "text-status-danger";
+  const stockToneDot =
+    stockStatus.tone === "success"
+      ? "bg-status-success"
+      : stockStatus.tone === "warning"
+        ? "bg-status-warning"
+        : "bg-status-danger";
 
   const discountPercent = calculateDiscountPercent(
     product.mrp,
@@ -300,19 +329,14 @@ export function ProductDetailClient({
               <span
                 className={cn(
                   "inline-flex items-center gap-2 font-semibold",
-                  product.inStock
-                    ? "text-status-success"
-                    : "text-status-danger"
+                  stockToneText
                 )}
               >
                 <span
-                  className={cn(
-                    "h-2 w-2 rounded-full",
-                    product.inStock ? "bg-status-success" : "bg-status-danger"
-                  )}
+                  className={cn("h-2 w-2 rounded-full", stockToneDot)}
                   aria-hidden="true"
                 />
-                {product.inStock ? "In Stock" : "Currently Out of Stock"}
+                {stockStatus.label}
               </span>
               <span className="text-xs text-ink-secondary">
                 Inclusive of applicable taxes
@@ -325,12 +349,12 @@ export function ProductDetailClient({
             <Button
               size="lg"
               variant="accent"
-              disabled={!product.inStock}
+              disabled={!stockStatus.canAddToCart}
               onClick={() => addToCart(cardPayload)}
               className="flex-1 sm:min-w-[200px]"
             >
               <ShoppingCart className="h-5 w-5" aria-hidden="true" />
-              <span>{product.inStock ? "Add to Cart" : "Out of Stock"}</span>
+              <span>{stockStatus.ctaLabel}</span>
             </Button>
 
             <Button

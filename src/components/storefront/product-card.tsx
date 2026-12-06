@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Eye, Heart, ImageIcon, Scale, ShoppingCart } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { getStockStatus } from "@/lib/catalog/stock";
 import type { ProductCardData } from "@/lib/config/store";
 import { calculateDiscountPercent, cn, formatINR } from "@/lib/utils";
 
@@ -45,6 +46,24 @@ export function ProductCard({
       : 0;
   const primaryBadge = product.badges?.[0] ?? null;
   const hasDetailPage = !product.isDemoFixture && Boolean(product.slug);
+  const stockStatus = getStockStatus({
+    inStock: product.inStock,
+    stockQty: product.stockQty,
+    lowStockThreshold: product.lowStockThreshold,
+    allowBackorder: product.allowBackorder,
+  });
+  const stockToneText =
+    stockStatus.tone === "success"
+      ? "text-status-success"
+      : stockStatus.tone === "warning"
+        ? "text-status-warning"
+        : "text-status-danger";
+  const stockToneDot =
+    stockStatus.tone === "success"
+      ? "bg-status-success"
+      : stockStatus.tone === "warning"
+        ? "bg-status-warning"
+        : "bg-status-danger";
 
   if (layout === "list") {
     return (
@@ -208,6 +227,18 @@ export function ProductCard({
                   {product.availabilityLabel ?? "In-store pricing"}
                 </p>
               )}
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 text-xs font-semibold",
+                  stockToneText
+                )}
+              >
+                <span
+                  className={cn("h-1.5 w-1.5 rounded-full", stockToneDot)}
+                  aria-hidden="true"
+                />
+                {stockStatus.label}
+              </span>
             </div>
 
             <div className="flex items-center gap-1.5">
@@ -234,12 +265,12 @@ export function ProductCard({
               <Button
                 size="sm"
                 variant="accent"
-                disabled={!product.inStock}
+                disabled={!stockStatus.canAddToCart}
                 onClick={() => onAddToCart?.(product)}
                 className="min-h-[36px] px-3 text-xs"
               >
                 <ShoppingCart className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Add</span>
+                <span>{stockStatus.canAddToCart ? "Add" : "Out of Stock"}</span>
               </Button>
             </div>
           </div>
@@ -375,18 +406,15 @@ export function ProductCard({
           </span>
           <span
             className={cn(
-              "inline-flex items-center gap-1 text-xs font-medium",
-              product.inStock ? "text-status-success" : "text-status-danger"
+              "inline-flex shrink-0 items-center gap-1 text-xs font-semibold",
+              stockToneText
             )}
           >
             <span
-              className={cn(
-                "h-1.5 w-1.5 rounded-full",
-                product.inStock ? "bg-status-success" : "bg-status-danger"
-              )}
+              className={cn("h-1.5 w-1.5 rounded-full", stockToneDot)}
               aria-hidden="true"
             />
-            {product.inStock ? "Available" : "Out of Stock"}
+            {stockStatus.label}
           </span>
         </div>
 
@@ -474,12 +502,12 @@ export function ProductCard({
           <Button
             size="sm"
             variant="accent"
-            disabled={!product.inStock}
+            disabled={!stockStatus.canAddToCart}
             onClick={() => onAddToCart?.(product)}
             className="w-full"
           >
             <ShoppingCart className="h-4 w-4" aria-hidden="true" />
-            <span>Add</span>
+            <span>{stockStatus.canAddToCart ? "Add" : "Out of Stock"}</span>
           </Button>
         </div>
       </div>
