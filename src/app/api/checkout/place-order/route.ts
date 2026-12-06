@@ -121,10 +121,9 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Pre-check idempotency before running empty-cart validation so retried submissions
-  // after cart was already cleared return the existing order cleanly!
-  const serviceClient = createSupabaseServiceClient();
-  const { data: existingOrder } = await serviceClient
+  // Pre-check idempotency under customer's own RLS client before running empty-cart validation
+  // so retried submissions after cart was already cleared return the existing order cleanly!
+  const { data: existingOrder } = await supabase
     .from("orders")
     .select(
       "id, order_number, subtotal, delivery_fee, total_amount, payment_method, payment_status, order_status"
@@ -132,6 +131,8 @@ export async function POST(request: NextRequest) {
     .eq("user_id", user.id)
     .eq("idempotency_key", parsed.data.idempotencyKey)
     .maybeSingle();
+
+  const serviceClient = createSupabaseServiceClient();
 
   if (existingOrder) {
     const payment = await adapter.createPaymentIntent({

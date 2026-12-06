@@ -200,8 +200,7 @@ export async function verifyOrderPaymentAction(
     return { error: null, success: "Payment is already verified as Paid." };
   }
 
-  const serviceClient = createSupabaseServiceClient();
-  const { data: paymentRow } = await serviceClient
+  const { data: paymentRow } = await supabase
     .from("payments")
     .select("id, provider")
     .eq("order_id", order.id)
@@ -247,50 +246,27 @@ export async function verifyOrderPaymentAction(
     }
   }
 
-  const nowIso = new Date().toISOString();
+  const serviceClient = createSupabaseServiceClient();
+  const { error: rpcErr } = await serviceClient.rpc(
+    "verify_order_payment_atomic",
+    {
+      p_order_id: order.id,
+      p_provider: providerId,
+      p_provider_payment_id: verifiedReference,
+      p_actor_id: session.userId,
+      p_note: parsed.data.note || null,
+      p_raw_payload: verificationPayload,
+    }
+  );
 
-  const { error: updateOrderErr } = await serviceClient
-    .from("orders")
-    .update({ payment_status: "paid" })
-    .eq("id", order.id);
-
-  if (updateOrderErr) {
+  if (rpcErr) {
     return {
-      error: updateOrderErr.message || "Failed to update payment status.",
+      error:
+        rpcErr.message.replace(/^ORDER_NOT_FOUND:\s*/i, "") ||
+        "Failed to verify payment.",
       success: null,
     };
   }
-
-  if (paymentRow?.id) {
-    await serviceClient
-      .from("payments")
-      .update({
-        status: "captured",
-        provider_payment_id: verifiedReference,
-        verified_at: nowIso,
-        raw_payload: verificationPayload,
-      })
-      .eq("id", paymentRow.id);
-  } else {
-    await serviceClient.from("payments").insert({
-      order_id: order.id,
-      provider: providerId,
-      provider_payment_id: verifiedReference,
-      amount: Number(order.total_amount),
-      currency: "INR",
-      status: "captured",
-      verified_at: nowIso,
-      raw_payload: verificationPayload,
-    });
-  }
-
-  await supabase.from("order_status_history").insert({
-    order_id: order.id,
-    from_status: order.order_status,
-    to_status: order.order_status,
-    note: `Payment verified as Paid (Ref: ${verifiedReference})${parsed.data.note ? ` — ${parsed.data.note}` : ""}`,
-    actor_id: session.userId,
-  });
 
   await recordAuditLog({
     actorId: session.userId,

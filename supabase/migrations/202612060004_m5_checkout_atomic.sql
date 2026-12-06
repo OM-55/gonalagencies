@@ -437,8 +437,125 @@ grant execute on function public.update_order_status_atomic(
   uuid, text, uuid, text, boolean
 ) to service_role;
 
+-- 5. Atomic owner/manager payment verification (updates orders + payments + history)
+create or replace function public.verify_order_payment_atomic(
+  p_order_id uuid,
+  p_provider text,
+  p_provider_payment_id text,
+  p_actor_id uuid,
+  p_note text default null,
+  p_raw_payload jsonb default '{}'::jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_order public.orders%rowtype;
+  v_payment_id uuid;
+  v_now timestamptz := now();
+  v_clean_ref text := trim(coalesce(p_provider_payment_id, ''));
+begin
+  select * into v_order
+  from public.orders
+  where id = p_order_id
+  for update;
+
+  if not found then
+    raise exception 'ORDER_NOT_FOUND: Order does not exist.';
+  end if;
+
+  if v_order.payment_status = 'paid' then
+    return jsonb_build_object(
+      'order_id', v_order.id,
+      'already_paid', true,
+      'provider_payment_id', v_clean_ref
+    );
+  end if;
+
+  if v_clean_ref = '' then
+    v_clean_ref := 'MANUAL-' || v_order.order_number;
+  end if;
+
+  update public.orders
+  set payment_status = 'paid'
+  where id = p_order_id;
+
+  select id into v_payment_id
+  from public.payments
+  where order_id = p_order_id
+  order by created_at desc
+  limit 1;
+
+  if v_payment_id is not null then
+    update public.payments
+    set
+      status = 'captured',
+      provider_payment_id = v_clean_ref,
+      verified_at = v_now,
+      raw_payload = coalesce(p_raw_payload, '{}'::jsonb)
+    where id = v_payment_id;
+  else
+    insert into public.payments (
+      order_id,
+      provider,
+      provider_payment_id,
+      amount,
+      currency,
+      status,
+      verified_at,
+      raw_payload
+    ) values (
+      p_order_id,
+      coalesce(nullif(trim(p_provider), ''), 'manual'),
+      v_clean_ref,
+      v_order.total_amount,
+      'INR',
+      'captured',
+      v_now,
+      coalesce(p_raw_payload, '{}'::jsonb)
+    );
+  end if;
+
+  insert into public.order_status_history (
+    order_id,
+    from_status,
+    to_status,
+    note,
+    actor_id
+  ) values (
+    p_order_id,
+    v_order.order_status,
+    v_order.order_status,
+    'Payment verified as Paid (Ref: ' || v_clean_ref || ')' ||
+      case
+        when nullif(trim(coalesce(p_note, '')), '') is not null
+          then ' — ' || trim(p_note)
+        else ''
+      end,
+    p_actor_id
+  );
+
+  return jsonb_build_object(
+    'order_id', v_order.id,
+    'already_paid', false,
+    'provider_payment_id', v_clean_ref
+  );
+end;
+$$;
+
+revoke all on function public.verify_order_payment_atomic(
+  uuid, text, text, uuid, text, jsonb
+) from public, anon, authenticated;
+
+grant execute on function public.verify_order_payment_atomic(
+  uuid, text, text, uuid, text, jsonb
+) to service_role;
+
 -- ============================================================================
 -- REVERSIBLE ROLLBACK REFERENCE (run manually ONLY if rolling back M5):
+--   drop function if exists public.verify_order_payment_atomic(uuid, text, text, uuid, text, jsonb);
 --   drop function if exists public.update_order_status_atomic(uuid, text, uuid, text, boolean);
 --   drop function if exists public.create_order_atomic(uuid, text, text, text, jsonb, text, text, text, text, numeric);
 --   drop index if exists public.idx_orders_user_idempotency;
