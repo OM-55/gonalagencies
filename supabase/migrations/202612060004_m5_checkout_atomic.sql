@@ -162,13 +162,13 @@ begin
   v_total := round(v_subtotal + v_delivery_fee, 2);
   v_payment_status := case when p_payment_method = 'cod' then 'unpaid' else 'pending' end;
 
-  -- Generate collision-safe IST date-prefixed order number
+  -- Generate collision-safe IST date-prefixed order number using pg_catalog gen_random_uuid()
   loop
     v_order_number :=
       'GNL-' ||
       to_char(now() at time zone 'Asia/Kolkata', 'YYYYMMDD') ||
       '-' ||
-      upper(encode(gen_random_bytes(3), 'hex'));
+      upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 6));
     exit when not exists (
       select 1 from public.orders where order_number = v_order_number
     );
