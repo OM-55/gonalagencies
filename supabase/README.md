@@ -8,9 +8,10 @@
    - `SUPABASE_SERVICE_ROLE_KEY` (keep strictly server-only; also add all 3 in Vercel Environment Variables).
 
 ## 2. Run SQL Migrations
-In Supabase Dashboard → **SQL Editor**, run these two files in order:
+In Supabase Dashboard → **SQL Editor**, run these three files in order:
 1. `supabase/migrations/202612020001_initial_schema.sql`
 2. `supabase/migrations/202612020002_rls_and_storage.sql`
+3. `supabase/migrations/202612060003_table_grants.sql`
 
 ## 3. Create & Promote the First Store Owner Account
 1. In Supabase Dashboard → **Authentication → Users → Add User**, create your owner account (email + strong password, Auto Confirm User checked).
