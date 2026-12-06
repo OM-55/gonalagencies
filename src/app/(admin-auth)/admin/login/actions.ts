@@ -50,19 +50,20 @@ export async function signInAdminAction(
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.signInWithPassword({
+  const { data: signInData, error } = await supabase.auth.signInWithPassword({
     email: parsed.data.email,
     password: parsed.data.password,
   });
 
-  if (error) {
+  if (error || !signInData.user) {
     return {
       error: "Invalid email or password. Please try again.",
     };
   }
 
-  // Verify the authenticated account actually has an admin RBAC role
-  const adminSession = await getAdminSession();
+  // Reuse the SAME authenticated server client whose in-memory session storage
+  // already holds the freshly issued JWT (before Set-Cookie round-trips).
+  const adminSession = await getAdminSession(supabase, signInData.user);
   if (!adminSession) {
     await supabase.auth.signOut();
     return {
@@ -71,12 +72,15 @@ export async function signInAdminAction(
     };
   }
 
-  await recordAuditLog({
-    actorId: adminSession.userId,
-    actorEmail: adminSession.email,
-    action: "admin.sign_in",
-    entityType: "session",
-  });
+  await recordAuditLog(
+    {
+      actorId: adminSession.userId,
+      actorEmail: adminSession.email,
+      action: "admin.sign_in",
+      entityType: "session",
+    },
+    supabase
+  );
 
   redirect(getSafeAdminRedirect(parsed.data.nextPath));
 }

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { redirect } from "next/navigation";
+import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -53,24 +54,44 @@ function extractAdminRoles(rows: UserRoleRow[] | null): AdminRole[] {
 
 /**
  * Verifies the current authenticated user directly against Supabase Auth (`getUser()`)
- * and resolves their RBAC roles from `user_roles`.
+ * and resolves their RBAC roles from `public.user_roles` under the user's own RLS JWT.
+ *
+ * Accepts an optional already-authenticated server client & user (e.g. immediately
+ * after `signInWithPassword` inside a Server Action, before outgoing Set-Cookie
+ * headers have been round-tripped by the browser).
  */
-export async function getAdminSession(): Promise<AdminSession | null> {
+export async function getAdminSession(
+  existingClient?: SupabaseClient,
+  authenticatedUser?: User
+): Promise<AdminSession | null> {
   if (!isSupabaseConfigured()) {
     return null;
   }
 
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const supabase = existingClient ?? (await createSupabaseServerClient());
 
-  if (authError || !user) {
+  let user = authenticatedUser ?? null;
+  if (!user) {
+    const {
+      data: { user: fetchedUser },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError) {
+      console.error("[admin-auth] getUser failed:", authError.message);
+      return null;
+    }
+    user = fetchedUser;
+  }
+
+  if (!user) {
     return null;
   }
 
-  const [{ data: roleRows }, { data: profile }] = await Promise.all([
+  const [
+    { data: roleRows, error: roleError },
+    { data: profile, error: profileError },
+  ] = await Promise.all([
     supabase
       .from("user_roles")
       .select("roles(name)")
@@ -82,8 +103,29 @@ export async function getAdminSession(): Promise<AdminSession | null> {
       .maybeSingle(),
   ]);
 
+  if (roleError) {
+    console.error("[admin-auth] user_roles query failed:", {
+      userId: user.id,
+      code: roleError.code,
+      message: roleError.message,
+    });
+    return null;
+  }
+
+  if (profileError) {
+    console.error("[admin-auth] profiles query failed:", {
+      userId: user.id,
+      code: profileError.code,
+      message: profileError.message,
+    });
+  }
+
   const roles = extractAdminRoles(roleRows as UserRoleRow[] | null);
   if (roles.length === 0) {
+    console.warn("[admin-auth] no admin role resolved for authenticated user:", {
+      userId: user.id,
+      rawRowCount: roleRows?.length ?? 0,
+    });
     return null;
   }
 
@@ -137,20 +179,23 @@ export async function assertAdminActionRole(
   return session;
 }
 
-export async function recordAuditLog(params: {
-  actorId: string;
-  actorEmail: string;
-  action: string;
-  entityType: string;
-  entityId?: string;
-  beforeData?: unknown;
-  afterData?: unknown;
-}): Promise<void> {
+export async function recordAuditLog(
+  params: {
+    actorId: string;
+    actorEmail: string;
+    action: string;
+    entityType: string;
+    entityId?: string;
+    beforeData?: unknown;
+    afterData?: unknown;
+  },
+  existingClient?: SupabaseClient
+): Promise<void> {
   if (!isSupabaseConfigured()) return;
 
   try {
-    const supabase = await createSupabaseServerClient();
-    await supabase.from("audit_logs").insert({
+    const supabase = existingClient ?? (await createSupabaseServerClient());
+    const { error } = await supabase.from("audit_logs").insert({
       actor_id: params.actorId,
       actor_email: params.actorEmail,
       action: params.action,
@@ -159,6 +204,13 @@ export async function recordAuditLog(params: {
       before_data: params.beforeData ?? null,
       after_data: params.afterData ?? null,
     });
+    if (error) {
+      console.error("[admin-auth] audit_logs insert failed:", {
+        action: params.action,
+        code: error.code,
+        message: error.message,
+      });
+    }
   } catch {
     // Audit logging failures should never crash a completed business action,
     // but are kept strictly inside server-side handlers.
