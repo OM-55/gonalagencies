@@ -36,6 +36,11 @@ const syncMutationSchema = z.discriminatedUnion("action", [
     action: z.literal("cart_clear"),
   }),
   z.object({
+    action: z.literal("wishlist_set"),
+    productId: z.string(),
+    saved: z.boolean(),
+  }),
+  z.object({
     action: z.literal("wishlist_toggle"),
     productId: z.string(),
   }),
@@ -321,6 +326,27 @@ export async function POST(request: NextRequest) {
 
     if (cartRow?.id) {
       await supabase.from("cart_items").delete().eq("cart_id", cartRow.id);
+    }
+  } else if (payload.action === "wishlist_set") {
+    if (UUID_REGEX.test(payload.productId)) {
+      if (!payload.saved) {
+        await supabase
+          .from("wishlists")
+          .delete()
+          .eq("user_id", user.id)
+          .eq("product_id", payload.productId);
+      } else {
+        const valid = await getPublishedProductsByIds([payload.productId]);
+        if (valid.length > 0) {
+          await supabase.from("wishlists").upsert(
+            {
+              user_id: user.id,
+              product_id: payload.productId,
+            },
+            { onConflict: "user_id,product_id", ignoreDuplicates: true }
+          );
+        }
+      }
     }
   } else if (payload.action === "wishlist_toggle") {
     if (UUID_REGEX.test(payload.productId)) {

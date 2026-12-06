@@ -91,10 +91,15 @@ export function StorefrontStateProvider({
   );
   const syncedUserIdRef = React.useRef<string | null>(null);
   const cartItemsRef = React.useRef<CartLineItem[]>([]);
+  const wishlistItemsRef = React.useRef<ProductCardData[]>([]);
 
   React.useEffect(() => {
     cartItemsRef.current = cartItems;
   }, [cartItems]);
+
+  React.useEffect(() => {
+    wishlistItemsRef.current = wishlistItems;
+  }, [wishlistItems]);
 
   React.useEffect(() => {
     setCustomer(initialCustomer);
@@ -325,22 +330,31 @@ export function StorefrontStateProvider({
 
   const toggleWishlist = React.useCallback(
     (product: ProductCardData) => {
+      const currentlySaved = wishlistItemsRef.current.some(
+        (item) => item.id === product.id
+      );
+      const nextSaved = !currentlySaved;
+
       setWishlistItems((prev) => {
         const exists = prev.some((item) => item.id === product.id);
-        showToast(
-          exists
-            ? `Removed "${product.title}" from wishlist`
-            : `Saved "${product.title}" to wishlist`
-        );
-        return exists
-          ? prev.filter((item) => item.id !== product.id)
-          : [...prev, product];
+        if (nextSaved && !exists) return [...prev, product];
+        if (!nextSaved && exists) {
+          return prev.filter((item) => item.id !== product.id);
+        }
+        return prev;
       });
+
+      showToast(
+        nextSaved
+          ? `Saved "${product.title}" to wishlist`
+          : `Removed "${product.title}" from wishlist`
+      );
 
       if (customer && !product.isDemoFixture && UUID_REGEX.test(product.id)) {
         void sendCustomerSync({
-          action: "wishlist_toggle",
+          action: "wishlist_set",
           productId: product.id,
+          saved: nextSaved,
         });
       }
     },
