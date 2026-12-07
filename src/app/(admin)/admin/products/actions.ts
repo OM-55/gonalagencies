@@ -5,6 +5,7 @@ import { z } from "zod";
 import { assertAdminActionRole, recordAuditLog } from "@/lib/auth/admin";
 import { CATALOG_CACHE_TAGS } from "@/lib/catalog/server";
 import { slugify, uploadValidatedImage } from "@/lib/storage/upload";
+import { createSupabaseServiceClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { AdminMutationResult } from "@/app/(admin)/admin/categories/actions";
 
@@ -35,11 +36,24 @@ const productSchema = z
     sellingPrice: z.coerce.number().min(0, "Selling price cannot be negative."),
     mrp: z.coerce.number().min(0, "MRP cannot be negative."),
     stockQty: z.coerce.number().int().min(0, "Stock cannot be negative.").default(0),
+    lowStockThreshold: z.coerce
+      .number()
+      .int()
+      .min(0, "Low stock threshold cannot be negative.")
+      .max(999)
+      .default(3),
     shortDescription: z.string().trim().max(300).optional().nullable(),
     description: z.string().trim().max(4000).optional().nullable(),
     warrantySummary: z.string().trim().max(300).optional().nullable(),
     deliveryInfo: z.string().trim().max(300).optional().nullable(),
     installationInfo: z.string().trim().max(300).optional().nullable(),
+    deliveryScope: z
+      .enum(["all_serviceable", "local_only", "pickup_only"])
+      .default("all_serviceable"),
+    customDeliveryFee: z
+      .union([z.literal(""), z.null(), z.coerce.number().min(0).max(100000)])
+      .transform((v) => (v === "" || v === null ? null : Number(v))),
+    pickupEligible: z.boolean().default(true),
     status: z.enum(["draft", "published", "archived"]).default("draft"),
     isFeatured: z.boolean().default(false),
     isBestseller: z.boolean().default(false),
@@ -123,11 +137,16 @@ export async function upsertProductAction(
       sellingPrice: formData.get("sellingPrice"),
       mrp: formData.get("mrp"),
       stockQty: formData.get("stockQty") ?? 0,
+      lowStockThreshold: formData.get("lowStockThreshold") ?? 3,
       shortDescription: formData.get("shortDescription")?.toString() || null,
       description: formData.get("description")?.toString() || null,
       warrantySummary: formData.get("warrantySummary")?.toString() || null,
       deliveryInfo: formData.get("deliveryInfo")?.toString() || null,
       installationInfo: formData.get("installationInfo")?.toString() || null,
+      deliveryScope: formData.get("deliveryScope")?.toString() || "all_serviceable",
+      customDeliveryFee:
+        formData.get("customDeliveryFee")?.toString().trim() ?? "",
+      pickupEligible: formData.get("pickupEligible") !== "false",
       status: formData.get("status")?.toString() || "draft",
       isFeatured: formData.get("isFeatured") === "true",
       isBestseller: formData.get("isBestseller") === "true",
@@ -175,6 +194,9 @@ export async function upsertProductAction(
       warranty_summary: parsed.data.warrantySummary || null,
       delivery_info: parsed.data.deliveryInfo || null,
       installation_info: parsed.data.installationInfo || null,
+      delivery_scope: parsed.data.deliveryScope,
+      custom_delivery_fee: parsed.data.customDeliveryFee,
+      pickup_eligible: parsed.data.pickupEligible,
       status: parsed.data.status,
       is_featured: parsed.data.isFeatured,
       is_bestseller: parsed.data.isBestseller,
@@ -268,44 +290,28 @@ export async function upsertProductAction(
       }
     }
 
-    // Sync inventory quantity + movement audit
-    const { data: currentInv, error: invReadErr } = await supabase
-      .from("inventory")
-      .select("stock_qty")
-      .eq("product_id", productId)
-      .maybeSingle();
-
-    if (invReadErr) {
-      return { ok: false, error: `Inventory read failed: ${invReadErr.message}` };
-    }
-
-    const prevQty = currentInv?.stock_qty ?? 0;
-    const delta = parsed.data.stockQty - prevQty;
-    if (delta !== 0) {
-      const { error: invUpdErr } = await supabase
-        .from("inventory")
-        .update({ stock_qty: parsed.data.stockQty })
-        .eq("product_id", productId);
-
-      if (invUpdErr) {
-        return { ok: false, error: `Inventory update failed: ${invUpdErr.message}` };
+    // Atomic inventory sync + movement audit (replaces non-atomic direct overwrite)
+    const serviceClient = createSupabaseServiceClient();
+    const { error: invRpcErr } = await serviceClient.rpc(
+      "adjust_inventory_atomic",
+      {
+        p_product_id: productId,
+        p_mode: "set",
+        p_value: parsed.data.stockQty,
+        p_reason: parsed.data.id ? "admin_stock_update" : "initial_stock",
+        p_actor_id: admin.userId,
+        p_note: parsed.data.id
+          ? "Updated from Product Editor"
+          : "Initial product stock",
+        p_low_stock_threshold: parsed.data.lowStockThreshold,
       }
+    );
 
-      const { error: movErr } = await supabase
-        .from("inventory_movements")
-        .insert({
-          product_id: productId,
-          delta,
-          reason: parsed.data.id ? "admin_stock_update" : "initial_stock",
-          actor_id: admin.userId,
-        });
-
-      if (movErr) {
-        return {
-          ok: false,
-          error: `Inventory movement log failed: ${movErr.message}`,
-        };
-      }
+    if (invRpcErr) {
+      return {
+        ok: false,
+        error: `Inventory update failed: ${invRpcErr.message}`,
+      };
     }
 
     await recordAuditLog({

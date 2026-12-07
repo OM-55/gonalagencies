@@ -293,3 +293,226 @@ export async function verifyOrderPaymentAction(
     success: `Payment verified and marked Paid (Ref: ${verifiedReference}).`,
   };
 }
+
+const updateDeliverySchema = z.object({
+  orderId: z.string().uuid("Invalid order ID."),
+  deliveryStatus: z.enum([
+    "pending_dispatch",
+    "assigned",
+    "dispatched",
+    "out_for_delivery",
+    "delivered",
+    "failed_attempt",
+    "returned_to_store",
+    "awaiting_pickup_prep",
+    "ready_for_pickup",
+    "picked_up",
+  ]),
+  assignedToName: z.string().trim().max(100).optional(),
+  assignedToPhone: z.string().trim().max(24).optional(),
+  dispatchMode: z
+    .enum(["", "porter", "showroom_vehicle", "local_courier", "customer_pickup"])
+    .optional(),
+  trackingReference: z.string().trim().max(100).optional(),
+  scheduledDate: z
+    .string()
+    .trim()
+    .regex(/^$|^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD date format.")
+    .optional(),
+  scheduledSlot: z.string().trim().max(80).optional(),
+  failureReason: z.string().trim().max(300).optional(),
+  internalNotes: z.string().trim().max(500).optional(),
+});
+
+/**
+ * Updates operational delivery / Sakoli showroom pickup details atomically.
+ * Accessible to `owner`, `manager`, and `staff`.
+ * Never modifies `payment_status` or leaks `internal_notes` to customers.
+ */
+export async function updateOrderDeliveryAction(
+  _prev: AdminOrderActionResult,
+  formData: FormData
+): Promise<AdminOrderActionResult> {
+  let session;
+  try {
+    session = await assertAdminActionRole(["owner", "manager", "staff"]);
+  } catch (err) {
+    return {
+      error: err instanceof Error ? err.message : "Unauthorized.",
+      success: null,
+    };
+  }
+
+  const parsed = updateDeliverySchema.safeParse({
+    orderId: formData.get("orderId"),
+    deliveryStatus: formData.get("deliveryStatus"),
+    assignedToName: formData.get("assignedToName") ?? "",
+    assignedToPhone: formData.get("assignedToPhone") ?? "",
+    dispatchMode: formData.get("dispatchMode") ?? "",
+    trackingReference: formData.get("trackingReference") ?? "",
+    scheduledDate: formData.get("scheduledDate") ?? "",
+    scheduledSlot: formData.get("scheduledSlot") ?? "",
+    failureReason: formData.get("failureReason") ?? "",
+    internalNotes: formData.get("internalNotes") ?? "",
+  });
+
+  if (!parsed.success) {
+    return {
+      error:
+        parsed.error.issues[0]?.message ?? "Invalid delivery update fields.",
+      success: null,
+    };
+  }
+
+  const serviceClient = createSupabaseServiceClient();
+  const { error: rpcErr } = await serviceClient.rpc(
+    "update_order_delivery_atomic",
+    {
+      p_order_id: parsed.data.orderId,
+      p_delivery_status: parsed.data.deliveryStatus,
+      p_actor_id: session.userId,
+      p_assigned_to_name: parsed.data.assignedToName || null,
+      p_assigned_to_phone: parsed.data.assignedToPhone || null,
+      p_dispatch_mode: parsed.data.dispatchMode || null,
+      p_tracking_reference: parsed.data.trackingReference || null,
+      p_scheduled_date: parsed.data.scheduledDate || null,
+      p_scheduled_slot: parsed.data.scheduledSlot || null,
+      p_failure_reason: parsed.data.failureReason || null,
+      p_internal_notes: parsed.data.internalNotes || null,
+    }
+  );
+
+  if (rpcErr) {
+    return {
+      error: rpcErr.message.replace(
+        /^(ORDER_NOT_FOUND|ORDER_TERMINAL):\s*/i,
+        ""
+      ),
+      success: null,
+    };
+  }
+
+  await recordAuditLog({
+    actorId: session.userId,
+    actorEmail: session.email,
+    action: "order.delivery_updated",
+    entityType: "order",
+    entityId: parsed.data.orderId,
+    afterData: {
+      delivery_status: parsed.data.deliveryStatus,
+      assigned_to_name: parsed.data.assignedToName || null,
+      dispatch_mode: parsed.data.dispatchMode || null,
+      tracking_reference: parsed.data.trackingReference || null,
+    },
+  });
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/orders");
+  revalidatePath(`/admin/orders/${parsed.data.orderId}`);
+  revalidatePath("/account/orders");
+
+  return {
+    error: null,
+    success: "Delivery & dispatch details saved.",
+  };
+}
+
+const overrideDeliveryFeeSchema = z.object({
+  orderId: z.string().uuid("Invalid order ID."),
+  newDeliveryFee: z.coerce
+    .number()
+    .min(0, "Delivery charge cannot be negative.")
+    .max(100000, "Delivery charge is too high."),
+  note: z
+    .string()
+    .trim()
+    .min(3, "Enter a short reason or Porter quote reference.")
+    .max(300),
+});
+
+/**
+ * Owner/Manager-only Custom Order Delivery Charge (Porter quotation override).
+ * Replaces `orders.delivery_fee` cleanly (never stacks) and recomputes `total_amount`.
+ */
+export async function overrideOrderDeliveryFeeAction(
+  _prev: AdminOrderActionResult,
+  formData: FormData
+): Promise<AdminOrderActionResult> {
+  let session;
+  try {
+    session = await assertAdminActionRole(["owner", "manager"]);
+  } catch (err) {
+    return {
+      error:
+        err instanceof Error
+          ? err.message
+          : "Only store owners and managers can override delivery charges.",
+      success: null,
+    };
+  }
+
+  const parsed = overrideDeliveryFeeSchema.safeParse({
+    orderId: formData.get("orderId"),
+    newDeliveryFee: formData.get("newDeliveryFee"),
+    note: formData.get("note") ?? "",
+  });
+
+  if (!parsed.success) {
+    return {
+      error:
+        parsed.error.issues[0]?.message ?? "Enter a valid delivery charge.",
+      success: null,
+    };
+  }
+
+  const serviceClient = createSupabaseServiceClient();
+  const { data: rpcData, error: rpcErr } = await serviceClient.rpc(
+    "override_order_delivery_fee_atomic",
+    {
+      p_order_id: parsed.data.orderId,
+      p_new_delivery_fee: parsed.data.newDeliveryFee,
+      p_actor_id: session.userId,
+      p_note: parsed.data.note,
+    }
+  );
+
+  if (rpcErr) {
+    return {
+      error: rpcErr.message.replace(
+        /^(ORDER_NOT_FOUND|PICKUP_ORDER|ORDER_ALREADY_PAID|ORDER_TERMINAL):\s*/i,
+        ""
+      ),
+      success: null,
+    };
+  }
+
+  const res = rpcData as {
+    old_delivery_fee?: number;
+    new_delivery_fee?: number;
+    new_total_amount?: number;
+  } | null;
+
+  await recordAuditLog({
+    actorId: session.userId,
+    actorEmail: session.email,
+    action: "order.delivery_fee_overridden",
+    entityType: "order",
+    entityId: parsed.data.orderId,
+    beforeData: { delivery_fee: res?.old_delivery_fee ?? null },
+    afterData: {
+      delivery_fee: res?.new_delivery_fee ?? parsed.data.newDeliveryFee,
+      total_amount: res?.new_total_amount ?? null,
+      note: parsed.data.note,
+    },
+  });
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/orders");
+  revalidatePath(`/admin/orders/${parsed.data.orderId}`);
+  revalidatePath("/account/orders");
+
+  return {
+    error: null,
+    success: `Custom delivery charge updated to ₹${parsed.data.newDeliveryFee} and order total recalculated.`,
+  };
+}

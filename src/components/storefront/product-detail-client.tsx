@@ -5,13 +5,17 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  AlertCircle,
   ArrowUpRight,
   Banknote,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Expand,
   Heart,
   ImageIcon,
+  Loader2,
+  MapPin,
   Scale,
   ShieldCheck,
   ShoppingCart,
@@ -20,6 +24,7 @@ import {
   Wrench,
   Zap,
 } from "lucide-react";
+import type { DeliveryEvaluationResult } from "@/lib/delivery/types";
 import type {
   ProductDetailData,
   PublishedProductListItem,
@@ -94,7 +99,29 @@ export function ProductDetailClient({
 
   const [activeIndex, setActiveIndex] = React.useState(0);
   const [lightboxOpen, setLightboxOpen] = React.useState(false);
+  const [pincodeInput, setPincodeInput] = React.useState("");
+  const [checkingPin, setCheckingPin] = React.useState(false);
+  const [pinResult, setPinResult] =
+    React.useState<DeliveryEvaluationResult | null>(null);
   const touchStartXRef = React.useRef<number | null>(null);
+
+  const handleCheckPincode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const digits = pincodeInput.replace(/\D/g, "").slice(0, 6);
+    if (digits.length !== 6 || checkingPin) return;
+    setCheckingPin(true);
+    try {
+      const res = await fetch(
+        `/api/delivery/check?pincode=${encodeURIComponent(digits)}&productId=${encodeURIComponent(product.id)}`,
+        { cache: "no-store" }
+      );
+      if (res.ok) {
+        setPinResult((await res.json()) as DeliveryEvaluationResult);
+      }
+    } finally {
+      setCheckingPin(false);
+    }
+  };
   const cardPayload = React.useMemo(() => detailToCardData(product), [product]);
 
   const goPrevImage = React.useCallback(() => {
@@ -561,6 +588,95 @@ export function ProductDetailClient({
                   <span>{comparing ? "Added to Compare" : "Compare Model"}</span>
                 </Button>
               </div>
+            </div>
+
+            {/* Live PIN-Code Delivery & Showroom Pickup Checker */}
+            <div className="space-y-3 rounded-2xl border border-line bg-surface p-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.14em] text-ink-primary">
+                  <MapPin
+                    className="h-3.5 w-3.5 text-brand-primary"
+                    aria-hidden="true"
+                  />
+                  <span>Check Delivery &amp; Porter Charge</span>
+                </p>
+                <span className="text-[11px] font-semibold text-status-success">
+                  Free Sakoli Pickup
+                </span>
+              </div>
+
+              <form onSubmit={handleCheckPincode} className="flex gap-2">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={pincodeInput}
+                  onChange={(e) => {
+                    setPincodeInput(e.target.value.replace(/\D/g, "").slice(0, 6));
+                    if (pinResult) setPinResult(null);
+                  }}
+                  placeholder="Enter 6-digit PIN code"
+                  aria-label="Enter 6-digit delivery PIN code"
+                  className="min-h-[40px] flex-1 rounded-token-md border border-line bg-canvas px-3 text-sm text-ink-primary placeholder:text-ink-secondary/70 focus:border-brand-primary focus:outline-none"
+                />
+                <Button
+                  type="submit"
+                  size="default"
+                  variant="outline"
+                  disabled={checkingPin || pincodeInput.length !== 6}
+                  className="shrink-0"
+                >
+                  {checkingPin ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <span>Check</span>
+                  )}
+                </Button>
+              </form>
+
+              {pinResult && (
+                <div
+                  role="status"
+                  className={cn(
+                    "rounded-token-md border p-3 text-xs",
+                    pinResult.serviceable
+                      ? "border-status-success/30 bg-status-success-bg/60 text-ink-primary"
+                      : "border-status-warning/40 bg-status-warning-bg/60 text-ink-primary"
+                  )}
+                >
+                  <div className="flex items-start gap-2">
+                    {pinResult.serviceable ? (
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-status-success" />
+                    ) : (
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-status-warning" />
+                    )}
+                    <div className="space-y-1">
+                      <p className="font-semibold">{pinResult.statusMessage}</p>
+                      {pinResult.serviceable ? (
+                        <p className="text-ink-secondary">
+                          {pinResult.pricingLabel}:{" "}
+                          <strong className="price-numeric text-ink-primary">
+                            {pinResult.deliveryFee === 0
+                              ? "FREE (₹0)"
+                              : formatINR(pinResult.deliveryFee)}
+                          </strong>
+                          {pinResult.codAllowed ? " · COD Available" : ""}
+                        </p>
+                      ) : (
+                        <p className="text-ink-secondary">
+                          <Link
+                            href="/support"
+                            className="font-semibold text-brand-primary hover:underline"
+                          >
+                            Contact Sakoli Showroom →
+                          </Link>{" "}
+                          or select Free Showroom Pickup at checkout.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Verified Warranty, Delivery & Installation Info */}

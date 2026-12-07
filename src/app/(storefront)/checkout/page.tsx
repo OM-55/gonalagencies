@@ -20,10 +20,13 @@ export default async function CheckoutPage() {
   const paymentOptions = listCheckoutPaymentOptions();
 
   if (session) {
-    const [account, validation] = await Promise.all([
-      getCustomerAccountData(session),
-      validateCustomerCartForCheckout(session.userId),
-    ]);
+    const account = await getCustomerAccountData(session);
+    const defaultAddr =
+      account.addresses.find((a) => a.isDefault) ?? account.addresses[0] ?? null;
+    const validation = await validateCustomerCartForCheckout(session.userId, {
+      fulfillmentType: "delivery",
+      pincode: defaultAddr?.pincode ?? null,
+    });
 
     return (
       <div className="mx-auto max-w-[1360px] space-y-6 px-3.5 py-5 sm:px-4 sm:py-9 lg:px-6">

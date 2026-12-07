@@ -30,10 +30,11 @@ export default async function AdminProductsPage() {
         `id, name, slug, brand_id, brand_name_snapshot, model_number, sku,
          category_id, subcategory_id, selling_price, mrp, short_description,
          description, warranty_summary, delivery_info, installation_info,
+         delivery_scope, custom_delivery_fee, pickup_eligible,
          status, is_featured, is_bestseller, is_new_arrival, is_clearance,
          product_images(url, alt_text, is_primary, sort_order),
          product_specifications(spec_group, spec_key, spec_value, is_highlight, sort_order),
-         inventory(stock_qty)`
+         inventory(stock_qty, low_stock_threshold)`
       )
       .order("created_at", { ascending: false }),
     supabase
@@ -97,11 +98,21 @@ export default async function AdminProductsPage() {
       selling_price: Number(p.selling_price),
       mrp: Number(p.mrp),
       stock_qty: invRel?.stock_qty ?? 0,
+      low_stock_threshold: invRel?.low_stock_threshold ?? 3,
       short_description: p.short_description,
       description: p.description,
       warranty_summary: p.warranty_summary,
       delivery_info: p.delivery_info,
       installation_info: p.installation_info,
+      delivery_scope:
+        p.delivery_scope === "local_only" || p.delivery_scope === "pickup_only"
+          ? p.delivery_scope
+          : "all_serviceable",
+      custom_delivery_fee:
+        p.custom_delivery_fee !== null && p.custom_delivery_fee !== undefined
+          ? Number(p.custom_delivery_fee)
+          : null,
+      pickup_eligible: Boolean(p.pickup_eligible ?? true),
       status: p.status as AdminProductRow["status"],
       is_featured: p.is_featured,
       is_bestseller: p.is_bestseller,

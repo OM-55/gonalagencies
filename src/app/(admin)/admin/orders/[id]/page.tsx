@@ -21,6 +21,11 @@ import {
   PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_META,
 } from "@/lib/orders/constants";
+import {
+  DELIVERY_PRICING_SOURCE_LABELS,
+  DELIVERY_STATUS_META,
+  DISPATCH_MODE_LABELS,
+} from "@/lib/delivery/types";
 import { AdminOrderDetailControls } from "@/components/admin/orders/admin-order-detail-controls";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -59,6 +64,24 @@ export default async function AdminOrderDetailPage({
               {order.orderNumber}
             </h1>
             <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+            <Badge
+              variant={
+                order.fulfillmentType === "store_pickup" ? "success" : "info"
+              }
+            >
+              {order.fulfillmentType === "store_pickup"
+                ? "Showroom Pickup (Sakoli)"
+                : `Home Delivery${order.deliveryZoneName ? ` · ${order.deliveryZoneName}` : ""}`}
+            </Badge>
+            {order.delivery && (
+              <Badge
+                variant={
+                  DELIVERY_STATUS_META[order.delivery.deliveryStatus].variant
+                }
+              >
+                {DELIVERY_STATUS_META[order.delivery.deliveryStatus].label}
+              </Badge>
+            )}
             <Badge variant={paymentMeta.variant}>{paymentMeta.label}</Badge>
             {order.userId === null && <Badge variant="primary">Guest Order</Badge>}
           </div>
@@ -112,36 +135,111 @@ export default async function AdminOrderDetailPage({
                     className="h-4 w-4 text-brand-accent"
                     aria-hidden="true"
                   />
-                  <span>Delivery Address Snapshot</span>
+                  <span>
+                    {order.fulfillmentType === "store_pickup"
+                      ? "Showroom Pickup (Sakoli)"
+                      : "Delivery Address & Dispatch Snapshot"}
+                  </span>
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-1 pt-4 text-sm">
-                <p className="font-semibold text-ink-primary">
-                  {order.shippingAddress.recipientName || order.customerName}
-                  {order.shippingAddress.label
-                    ? ` (${order.shippingAddress.label})`
-                    : ""}
-                </p>
-                <p className="text-ink-secondary">
-                  {order.shippingAddress.line1}
-                  {order.shippingAddress.line2
-                    ? `, ${order.shippingAddress.line2}`
-                    : ""}
-                </p>
-                {order.shippingAddress.landmark && (
-                  <p className="text-xs text-ink-secondary">
-                    Landmark: {order.shippingAddress.landmark}
-                  </p>
+              <CardContent className="space-y-1.5 pt-4 text-sm">
+                {order.fulfillmentType === "store_pickup" ? (
+                  <>
+                    <p className="font-semibold text-ink-primary">
+                      Free Showroom Pickup — Gonal, Sakoli
+                    </p>
+                    <p className="text-ink-secondary">
+                      Collector: {order.customerName} ({order.customerPhone})
+                    </p>
+                    <p className="text-xs text-ink-secondary">
+                      No delivery-person assignment needed. Mark Ready for
+                      Collection and Collected on the right.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="font-semibold text-ink-primary">
+                      {order.shippingAddress.recipientName || order.customerName}
+                      {order.shippingAddress.label
+                        ? ` (${order.shippingAddress.label})`
+                        : ""}
+                    </p>
+                    <p className="text-ink-secondary">
+                      {order.shippingAddress.line1}
+                      {order.shippingAddress.line2
+                        ? `, ${order.shippingAddress.line2}`
+                        : ""}
+                    </p>
+                    {order.shippingAddress.landmark && (
+                      <p className="text-xs text-ink-secondary">
+                        Landmark: {order.shippingAddress.landmark}
+                      </p>
+                    )}
+                    <p className="text-ink-secondary">
+                      {order.shippingAddress.city}, {order.shippingAddress.state}{" "}
+                      –{" "}
+                      <span className="price-numeric font-semibold text-ink-primary">
+                        {order.shippingAddress.pincode}
+                      </span>
+                    </p>
+                  </>
                 )}
-                <p className="text-ink-secondary">
-                  {order.shippingAddress.city}, {order.shippingAddress.state} –{" "}
-                  <span className="price-numeric font-semibold text-ink-primary">
-                    {order.shippingAddress.pincode}
-                  </span>
-                </p>
+
+                {order.delivery && (
+                  <div className="mt-2 space-y-1 rounded-token-sm border border-line bg-canvas p-2.5 text-xs text-ink-secondary">
+                    {order.delivery.dispatchMode && (
+                      <p>
+                        <strong className="text-ink-primary">Mode:</strong>{" "}
+                        {DISPATCH_MODE_LABELS[order.delivery.dispatchMode]}
+                      </p>
+                    )}
+                    {order.delivery.assignedToName && (
+                      <p>
+                        <strong className="text-ink-primary">Assigned:</strong>{" "}
+                        {order.delivery.assignedToName}
+                        {order.delivery.assignedToPhone
+                          ? ` (${order.delivery.assignedToPhone})`
+                          : ""}
+                      </p>
+                    )}
+                    {order.delivery.trackingReference && (
+                      <p>
+                        <strong className="text-ink-primary">Ref:</strong>{" "}
+                        <span className="font-mono">
+                          {order.delivery.trackingReference}
+                        </span>
+                      </p>
+                    )}
+                    {order.delivery.scheduledDate && (
+                      <p>
+                        <strong className="text-ink-primary">Scheduled:</strong>{" "}
+                        {order.delivery.scheduledDate}
+                        {order.delivery.scheduledSlot
+                          ? ` (${order.delivery.scheduledSlot})`
+                          : ""}
+                      </p>
+                    )}
+                    {order.delivery.failureReason && (
+                      <p className="text-status-danger">
+                        <strong>Failure Reason:</strong>{" "}
+                        {order.delivery.failureReason} (Attempt #
+                        {order.delivery.attemptCount})
+                      </p>
+                    )}
+                    {order.delivery.internalNotes && (
+                      <p className="border-t border-dashed border-line pt-1">
+                        <strong className="text-ink-primary">
+                          Internal Note (Admin only):
+                        </strong>{" "}
+                        {order.delivery.internalNotes}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 {order.notes && (
                   <p className="mt-2 rounded-token-sm bg-subtle p-2 text-xs text-ink-secondary">
-                    <strong className="text-ink-primary">Note:</strong>{" "}
+                    <strong className="text-ink-primary">Customer Note:</strong>{" "}
                     {order.notes}
                   </p>
                 )}
@@ -209,13 +307,22 @@ export default async function AdminOrderDetailPage({
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-ink-secondary">Delivery Fee</span>
+                  <span className="text-ink-secondary">
+                    Delivery Charge (
+                    {DELIVERY_PRICING_SOURCE_LABELS[order.deliveryPricingSource]}
+                    )
+                  </span>
                   <span className="price-numeric font-semibold text-ink-primary">
                     {order.deliveryFee === 0
-                      ? "FREE"
+                      ? "FREE (₹0)"
                       : formatINR(order.deliveryFee)}
                   </span>
                 </div>
+                {order.customDeliveryNote && (
+                  <p className="text-xs text-ink-secondary">
+                    Porter Quote Note: {order.customDeliveryNote}
+                  </p>
+                )}
                 <div className="flex justify-between border-t border-line pt-2 text-base font-bold text-ink-primary">
                   <span>Final Total</span>
                   <span className="price-numeric">
@@ -340,6 +447,10 @@ export default async function AdminOrderDetailPage({
             currentStatus={order.orderStatus}
             paymentStatus={order.paymentStatus}
             paymentMethod={order.paymentMethod}
+            fulfillmentType={order.fulfillmentType}
+            deliveryFee={order.deliveryFee}
+            inventoryState={order.inventoryState}
+            delivery={order.delivery}
             adminRoles={session.roles}
           />
         </div>

@@ -4,10 +4,22 @@ import { createClient } from "@supabase/supabase-js";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getStockStatus } from "@/lib/catalog/stock";
+import { evaluateDeliveryForCheckout } from "@/lib/delivery/server";
+import type {
+  DeliveryCheckItemInput,
+  DeliveryEvaluationResult,
+  DeliveryScope,
+  FulfillmentType,
+} from "@/lib/delivery/types";
 
 export interface CartItemInput {
   productId: string;
   quantity: number;
+}
+
+export interface CheckoutValidationOptions {
+  fulfillmentType?: FulfillmentType;
+  pincode?: string | null;
 }
 
 export interface ValidatedCheckoutItem {
@@ -27,6 +39,9 @@ export interface ValidatedCheckoutItem {
   stockLabel: string;
   deliveryInfo: string | null;
   installationInfo: string | null;
+  deliveryScope: DeliveryScope;
+  customDeliveryFee: number | null;
+  pickupEligible: boolean;
   isValid: boolean;
   issue: string | null;
 }
@@ -41,6 +56,7 @@ export interface CheckoutValidationSummary {
   totalSavings: number;
   deliveryFee: number;
   payableTotal: number;
+  delivery: DeliveryEvaluationResult;
 }
 
 interface RawCartProduct {
@@ -54,6 +70,9 @@ interface RawCartProduct {
   status: string;
   delivery_info: string | null;
   installation_info: string | null;
+  delivery_scope?: string | null;
+  custom_delivery_fee?: number | string | null;
+  pickup_eligible?: boolean | null;
   brands: { name: string } | { name: string }[] | null;
   product_images:
     | { url: string; is_primary: boolean; sort_order: number }[]
@@ -84,22 +103,29 @@ function createPublicCatalogReadClient() {
   });
 }
 
-/**
- * Server-side delivery fee policy (never trusted from client).
- * Standard showroom local delivery is ₹0; adjustable server-side in one place.
- */
-export function computeServerDeliveryFee(subtotal: number): number {
-  if (subtotal <= 0) return 0;
-  return 0;
+function normalizeScope(raw: string | null | undefined): DeliveryScope {
+  if (raw === "local_only" || raw === "pickup_only") return raw;
+  return "all_serviceable";
 }
 
 /**
- * Shared live-DB cart validation used by BOTH guest checkout and authenticated checkout.
- * Never trusts client-submitted prices, discounts, or stock flags.
+ * Shared live-DB cart + delivery validation used by BOTH guest and authenticated checkout.
+ * Never trusts client-submitted prices, discounts, stock flags, or delivery charges.
  */
 export async function validateCartItemsForCheckout(
-  rawItems: readonly CartItemInput[]
+  rawItems: readonly CartItemInput[],
+  options: CheckoutValidationOptions = {}
 ): Promise<CheckoutValidationSummary> {
+  const fulfillmentType: FulfillmentType =
+    options.fulfillmentType === "store_pickup" ? "store_pickup" : "delivery";
+
+  const fallbackDelivery = await evaluateDeliveryForCheckout({
+    fulfillmentType,
+    pincode: options.pincode ?? null,
+    subtotal: 0,
+    items: [],
+  });
+
   const empty: CheckoutValidationSummary = {
     items: [],
     issues: [],
@@ -110,11 +136,11 @@ export async function validateCartItemsForCheckout(
     totalSavings: 0,
     deliveryFee: 0,
     payableTotal: 0,
+    delivery: fallbackDelivery,
   };
 
   if (!isSupabaseConfigured() || rawItems.length === 0) return empty;
 
-  // Deduplicate repeated productIds safely
   const qtyByProduct = new Map<string, number>();
   const orderedIds: string[] = [];
   for (const row of rawItems) {
@@ -130,8 +156,6 @@ export async function validateCartItemsForCheckout(
   const client = createPublicCatalogReadClient();
   if (!client) return empty;
 
-  // Public anon RLS only returns `status = 'published'` products;
-  // any draft/archived/deleted product is automatically absent from `productRows`.
   const { data: productRows } =
     validUuids.length > 0
       ? await client
@@ -140,6 +164,7 @@ export async function validateCartItemsForCheckout(
             `
             id, slug, name, sku, brand_name_snapshot, selling_price, mrp, status,
             delivery_info, installation_info,
+            delivery_scope, custom_delivery_fee, pickup_eligible,
             brands(name),
             product_images(url, is_primary, sort_order),
             inventory(stock_qty, low_stock_threshold, allow_backorder)
@@ -180,6 +205,9 @@ export async function validateCartItemsForCheckout(
         stockLabel: "Unavailable",
         deliveryInfo: null,
         installationInfo: null,
+        deliveryScope: "all_serviceable",
+        customDeliveryFee: null,
+        pickupEligible: true,
         isValid: false,
         issue: msg,
       });
@@ -221,6 +249,13 @@ export async function validateCartItemsForCheckout(
       issues.push(itemIssue);
     }
 
+    const deliveryScope = normalizeScope(prod.delivery_scope);
+    const customDeliveryFee =
+      prod.custom_delivery_fee !== null && prod.custom_delivery_fee !== undefined
+        ? Number(prod.custom_delivery_fee)
+        : null;
+    const pickupEligible = Boolean(prod.pickup_eligible ?? true);
+
     items.push({
       productId: prod.id,
       slug: prod.slug,
@@ -238,6 +273,9 @@ export async function validateCartItemsForCheckout(
       stockLabel: stockStatus.label,
       deliveryInfo: prod.delivery_info,
       installationInfo: prod.installation_info,
+      deliveryScope,
+      customDeliveryFee,
+      pickupEligible,
       isValid: itemIssue === null,
       issue: itemIssue,
     });
@@ -251,31 +289,50 @@ export async function validateCartItemsForCheckout(
       validItems.reduce((sum, i) => sum + i.unitMrp * i.quantity, 0) * 100
     ) / 100;
   const totalSavings = Math.max(0, Math.round((mrpTotal - subtotal) * 100) / 100);
-  const deliveryFee = computeServerDeliveryFee(subtotal);
+
+  const deliveryItems: DeliveryCheckItemInput[] = validItems.map((i) => ({
+    productId: i.productId,
+    title: i.title,
+    deliveryScope: i.deliveryScope,
+    customDeliveryFee: i.customDeliveryFee,
+    pickupEligible: i.pickupEligible,
+  }));
+
+  const delivery = await evaluateDeliveryForCheckout({
+    fulfillmentType,
+    pincode: options.pincode ?? null,
+    subtotal,
+    items: deliveryItems,
+  });
+
+  const deliveryFee = delivery.serviceable ? delivery.deliveryFee : 0;
   const payableTotal = Math.round((subtotal + deliveryFee) * 100) / 100;
   const itemCount = items.reduce((sum, i) => sum + i.quantity, 0);
 
   return {
     items,
     issues,
-    canCheckout: items.length > 0 && issues.length === 0,
+    canCheckout: items.length > 0 && issues.length === 0 && delivery.serviceable,
     itemCount,
     subtotal,
     mrpTotal,
     totalSavings,
     deliveryFee,
     payableTotal,
+    delivery,
   };
 }
 
 /**
- * Revalidates the authenticated customer's DB cart against live `products` and `inventory`.
+ * Revalidates the authenticated customer's DB cart against live `products`,
+ * `inventory`, and Admin-configured delivery/pickup rules.
  */
 export async function validateCustomerCartForCheckout(
-  userId: string
+  userId: string,
+  options: CheckoutValidationOptions = {}
 ): Promise<CheckoutValidationSummary> {
   if (!isSupabaseConfigured()) {
-    return validateCartItemsForCheckout([]);
+    return validateCartItemsForCheckout([], options);
   }
 
   const supabase = await createSupabaseServerClient();
@@ -287,7 +344,7 @@ export async function validateCustomerCartForCheckout(
     .maybeSingle();
 
   if (!cartRow?.id) {
-    return validateCartItemsForCheckout([]);
+    return validateCartItemsForCheckout([], options);
   }
 
   const { data: rawCartItems } = await supabase
@@ -297,13 +354,14 @@ export async function validateCustomerCartForCheckout(
     .order("created_at", { ascending: true });
 
   if (!rawCartItems || rawCartItems.length === 0) {
-    return validateCartItemsForCheckout([]);
+    return validateCartItemsForCheckout([], options);
   }
 
   return validateCartItemsForCheckout(
     rawCartItems.map((row) => ({
       productId: row.product_id,
       quantity: row.quantity,
-    }))
+    })),
+    options
   );
 }

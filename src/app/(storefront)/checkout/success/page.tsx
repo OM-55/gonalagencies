@@ -161,30 +161,51 @@ export default async function CheckoutSuccessPage({
                 className="h-4 w-4 text-brand-primary"
                 aria-hidden="true"
               />
-              <span>Delivery Address</span>
+              <span>
+                {order.fulfillmentType === "store_pickup"
+                  ? "Showroom Pickup (Sakoli)"
+                  : "Delivery Address"}
+              </span>
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-1 pt-4 text-sm">
-            <p className="font-semibold text-ink-primary">
-              {order.shippingAddress.recipientName || order.customerName}
-            </p>
-            <p className="text-ink-secondary">
-              {order.shippingAddress.line1}
-              {order.shippingAddress.line2
-                ? `, ${order.shippingAddress.line2}`
-                : ""}
-            </p>
-            {order.shippingAddress.landmark && (
-              <p className="text-xs text-ink-secondary">
-                Landmark: {order.shippingAddress.landmark}
-              </p>
+            {order.fulfillmentType === "store_pickup" ? (
+              <>
+                <p className="font-semibold text-ink-primary">
+                  Free Showroom Pickup — Gonal, Sakoli
+                </p>
+                <p className="text-ink-secondary">
+                  {order.shippingAddress.line1 ||
+                    "Gonal Showroom, Sakoli (near Bhandara), Maharashtra"}
+                </p>
+                <p className="text-xs text-ink-secondary">
+                  Collector: {order.customerName}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="font-semibold text-ink-primary">
+                  {order.shippingAddress.recipientName || order.customerName}
+                </p>
+                <p className="text-ink-secondary">
+                  {order.shippingAddress.line1}
+                  {order.shippingAddress.line2
+                    ? `, ${order.shippingAddress.line2}`
+                    : ""}
+                </p>
+                {order.shippingAddress.landmark && (
+                  <p className="text-xs text-ink-secondary">
+                    Landmark: {order.shippingAddress.landmark}
+                  </p>
+                )}
+                <p className="text-ink-secondary">
+                  {order.shippingAddress.city}, {order.shippingAddress.state} –{" "}
+                  <span className="price-numeric font-semibold text-ink-primary">
+                    {order.shippingAddress.pincode}
+                  </span>
+                </p>
+              </>
             )}
-            <p className="text-ink-secondary">
-              {order.shippingAddress.city}, {order.shippingAddress.state} –{" "}
-              <span className="price-numeric font-semibold text-ink-primary">
-                {order.shippingAddress.pincode}
-              </span>
-            </p>
             <p className="inline-flex items-center gap-1.5 pt-1 text-xs text-ink-secondary">
               <Phone className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{order.shippingAddress.phone || order.customerPhone}</span>
@@ -223,10 +244,20 @@ export default async function CheckoutSuccessPage({
             </ul>
             <div className="space-y-1 border-t border-line pt-2.5">
               <div className="flex justify-between text-xs text-ink-secondary">
-                <span>Delivery</span>
+                <span>Product Subtotal</span>
+                <span className="price-numeric">
+                  {formatINR(order.subtotal)}
+                </span>
+              </div>
+              <div className="flex justify-between text-xs text-ink-secondary">
                 <span>
+                  {order.fulfillmentType === "store_pickup"
+                    ? "Showroom Pickup (Sakoli)"
+                    : "Delivery Charge"}
+                </span>
+                <span className="price-numeric">
                   {order.deliveryFee === 0
-                    ? "FREE"
+                    ? "FREE (₹0)"
                     : formatINR(order.deliveryFee)}
                 </span>
               </div>

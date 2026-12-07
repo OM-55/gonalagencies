@@ -6,6 +6,7 @@ import {
   validateCartItemsForCheckout,
   validateCustomerCartForCheckout,
 } from "@/lib/checkout/server";
+import type { FulfillmentType } from "@/lib/delivery/types";
 
 const guestValidateSchema = z.object({
   items: z
@@ -16,13 +17,16 @@ const guestValidateSchema = z.object({
       })
     )
     .max(50),
+  fulfillmentType: z.enum(["delivery", "store_pickup"]).default("delivery"),
+  pincode: z.string().trim().max(12).optional().nullable(),
 });
 
 /**
- * GET /api/checkout/validate
- * Re-validates the signed-in customer's DB cart against live prices and stock.
+ * GET /api/checkout/validate?fulfillmentType=delivery&pincode=441802
+ * Re-validates the signed-in customer's DB cart against live prices, stock,
+ * and Admin-configured delivery/pickup rules.
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
   if (!isSupabaseConfigured()) {
     return NextResponse.json(
       { error: "Checkout is not available in preview mode." },
@@ -42,13 +46,22 @@ export async function GET() {
     );
   }
 
-  const summary = await validateCustomerCartForCheckout(user.id);
+  const rawFulfillment = request.nextUrl.searchParams.get("fulfillmentType");
+  const fulfillmentType: FulfillmentType =
+    rawFulfillment === "store_pickup" ? "store_pickup" : "delivery";
+  const pincode = request.nextUrl.searchParams.get("pincode");
+
+  const summary = await validateCustomerCartForCheckout(user.id, {
+    fulfillmentType,
+    pincode,
+  });
   return NextResponse.json(summary);
 }
 
 /**
  * POST /api/checkout/validate
- * Re-validates a guest visitor's cart items against live database prices and stock.
+ * Re-validates a guest visitor's cart items against live DB prices, stock,
+ * and Admin-configured delivery/pickup rules.
  */
 export async function POST(request: NextRequest) {
   if (!isSupabaseConfigured()) {
@@ -73,6 +86,9 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const summary = await validateCartItemsForCheckout(parsed.data.items);
+  const summary = await validateCartItemsForCheckout(parsed.data.items, {
+    fulfillmentType: parsed.data.fulfillmentType,
+    pincode: parsed.data.pincode ?? null,
+  });
   return NextResponse.json(summary);
 }

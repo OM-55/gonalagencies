@@ -20,12 +20,17 @@ import {
   ShieldCheck,
   ShoppingCart,
   Smartphone,
+  Store,
   Truck,
   UserCheck,
   X,
 } from "lucide-react";
 import type { CustomerAddress } from "@/lib/account/server";
 import type { CheckoutValidationSummary } from "@/lib/checkout/server";
+import {
+  DEFAULT_DELIVERY_SETTINGS,
+  type FulfillmentType,
+} from "@/lib/delivery/types";
 import type { PaymentOptionPublic } from "@/lib/payments/types";
 import {
   saveAddressAction,
@@ -55,6 +60,29 @@ const EMPTY_VALIDATION: CheckoutValidationSummary = {
   payableTotal: 0,
   canCheckout: false,
   issues: [],
+  delivery: {
+    fulfillmentType: "delivery",
+    pincode: null,
+    pincodeEntered: false,
+    serviceable: false,
+    zoneId: null,
+    zoneName: null,
+    zoneType: null,
+    areaLabel: null,
+    deliveryFee: 0,
+    pricingSource: "area_rate",
+    pricingLabel: "Enter 6-digit PIN to check delivery",
+    freeDeliveryThreshold: null,
+    etaLabel: null,
+    codAllowed: true,
+    blockingReason: null,
+    statusMessage:
+      "Enter your 6-digit delivery PIN code to check delivery availability and charges.",
+    storePickupEnabled: DEFAULT_DELIVERY_SETTINGS.storePickupEnabled,
+    storePickupLabel: DEFAULT_DELIVERY_SETTINGS.storePickupLabel,
+    storePickupAddress: DEFAULT_DELIVERY_SETTINGS.storePickupAddress,
+    storePickupInstructions: DEFAULT_DELIVERY_SETTINGS.storePickupInstructions,
+  },
 };
 
 interface GuestFormState {
@@ -100,7 +128,10 @@ function normalizeClientIndianMobile(raw: string): string | null {
   return null;
 }
 
-function validateGuestFormFields(form: GuestFormState): Partial<Record<keyof GuestFormState, string>> {
+function validateGuestFormFields(
+  form: GuestFormState,
+  fulfillmentType: FulfillmentType
+): Partial<Record<keyof GuestFormState, string>> {
   const errors: Partial<Record<keyof GuestFormState, string>> = {};
 
   if (form.fullName.trim().length < 2) {
@@ -115,17 +146,20 @@ function validateGuestFormFields(form: GuestFormState): Partial<Record<keyof Gue
   ) {
     errors.email = "Enter a valid email address or leave this blank.";
   }
-  if (form.line1.trim().length < 4) {
-    errors.line1 = "Enter house/flat number, building, and street address.";
-  }
-  if (form.city.trim().length < 2) {
-    errors.city = "Enter your city or town.";
-  }
-  if (form.state.trim().length < 2) {
-    errors.state = "Enter your state.";
-  }
-  if (!/^[0-9]{6}$/.test(form.pincode.trim())) {
-    errors.pincode = "PIN code must be exactly 6 digits.";
+
+  if (fulfillmentType === "delivery") {
+    if (form.line1.trim().length < 4) {
+      errors.line1 = "Enter house/flat number, building, and street address.";
+    }
+    if (form.city.trim().length < 2) {
+      errors.city = "Enter your city or town.";
+    }
+    if (form.state.trim().length < 2) {
+      errors.state = "Enter your state.";
+    }
+    if (!/^[0-9]{6}$/.test(form.pincode.trim())) {
+      errors.pincode = "PIN code must be exactly 6 digits.";
+    }
   }
 
   return errors;
@@ -157,6 +191,15 @@ export function CheckoutClient({
   const [validating, setValidating] = React.useState(isGuest);
   const [guestValidationLoaded, setGuestValidationLoaded] =
     React.useState(!isGuest);
+
+  const [fulfillmentType, setFulfillmentType] =
+    React.useState<FulfillmentType>("delivery");
+  const [pickupContactName, setPickupContactName] = React.useState(
+    customerName ?? ""
+  );
+  const [pickupContactPhone, setPickupContactPhone] = React.useState(
+    customerPhone ?? ""
+  );
 
   // Guest form state + automatic sessionStorage progress preservation
   const [guestForm, setGuestForm] =
@@ -218,7 +261,14 @@ export function CheckoutClient({
           guestForm?: Partial<GuestFormState>;
           notes?: string;
           selectedProvider?: string;
+          fulfillmentType?: FulfillmentType;
         };
+        if (
+          parsed.fulfillmentType === "delivery" ||
+          parsed.fulfillmentType === "store_pickup"
+        ) {
+          setFulfillmentType(parsed.fulfillmentType);
+        }
         if (parsed.guestForm && typeof parsed.guestForm === "object") {
           const merged: GuestFormState = {
             ...INITIAL_GUEST_FORM,
@@ -266,10 +316,10 @@ export function CheckoutClient({
       const hasAnyValue =
         Object.values(guestForm).some((v) => v.trim().length > 0) ||
         notes.trim().length > 0;
-      if (hasAnyValue) {
+      if (hasAnyValue || fulfillmentType === "store_pickup") {
         window.sessionStorage.setItem(
           GUEST_CHECKOUT_DRAFT_KEY,
-          JSON.stringify({ guestForm, notes, selectedProvider })
+          JSON.stringify({ guestForm, notes, selectedProvider, fulfillmentType })
         );
       } else {
         window.sessionStorage.removeItem(GUEST_CHECKOUT_DRAFT_KEY);
@@ -277,7 +327,7 @@ export function CheckoutClient({
     } catch {
       // Ignore storage quota errors
     }
-  }, [isGuest, draftLoaded, guestForm, notes, selectedProvider]);
+  }, [isGuest, draftLoaded, guestForm, notes, selectedProvider, fulfillmentType]);
 
   const handleClearGuestDraft = () => {
     setGuestForm(INITIAL_GUEST_FORM);
@@ -347,6 +397,16 @@ export function CheckoutClient({
     }
   }, [cartFingerprint]);
 
+  const activePincode = React.useMemo(() => {
+    if (fulfillmentType === "store_pickup") return "";
+    if (isGuest) {
+      const digits = guestForm.pincode.replace(/\D/g, "");
+      return digits.length === 6 ? digits : "";
+    }
+    const addr = initialAddresses.find((a) => a.id === selectedAddressId);
+    return addr?.pincode ?? "";
+  }, [fulfillmentType, isGuest, guestForm.pincode, initialAddresses, selectedAddressId]);
+
   const runLiveValidation = React.useCallback(async () => {
     setValidating(true);
     setSubmitError(null);
@@ -361,7 +421,11 @@ export function CheckoutClient({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           cache: "no-store",
-          body: JSON.stringify({ items: guestValidCartPayload }),
+          body: JSON.stringify({
+            items: guestValidCartPayload,
+            fulfillmentType,
+            pincode: activePincode || null,
+          }),
         });
         if (res.ok) {
           const next = (await res.json()) as CheckoutValidationSummary;
@@ -369,7 +433,13 @@ export function CheckoutClient({
         }
         setGuestValidationLoaded(true);
       } else {
-        const res = await fetch("/api/checkout/validate", { cache: "no-store" });
+        const params = new URLSearchParams({
+          fulfillmentType,
+        });
+        if (activePincode) params.set("pincode", activePincode);
+        const res = await fetch(`/api/checkout/validate?${params.toString()}`, {
+          cache: "no-store",
+        });
         if (res.ok) {
           const next = (await res.json()) as CheckoutValidationSummary;
           setValidation(next);
@@ -378,13 +448,13 @@ export function CheckoutClient({
     } finally {
       setValidating(false);
     }
-  }, [isGuest, guestValidCartPayload]);
+  }, [isGuest, guestValidCartPayload, fulfillmentType, activePincode]);
 
-  // Trigger live DB validation for guest cart once localStorage finishes hydrating
+  // Trigger live DB validation when cart, fulfillment type, or 6-digit PIN changes
   React.useEffect(() => {
-    if (!isGuest || !hydrated) return;
+    if (isGuest && !hydrated) return;
     void runLiveValidation();
-  }, [isGuest, hydrated, guestCartKey, runLiveValidation]);
+  }, [isGuest, hydrated, guestCartKey, fulfillmentType, activePincode, runLiveValidation]);
 
   const updateGuestField = <K extends keyof GuestFormState>(
     field: K,
@@ -404,7 +474,7 @@ export function CheckoutClient({
     if (submitting) return;
     setSubmitError(null);
 
-    if (!validation.canCheckout) {
+    if (validation.items.length === 0 || validation.issues.length > 0) {
       setSubmitError(
         validation.issues[0] ??
           "Please resolve cart availability issues before placing your order."
@@ -413,7 +483,7 @@ export function CheckoutClient({
     }
 
     if (isGuest) {
-      const errors = validateGuestFormFields(guestForm);
+      const errors = validateGuestFormFields(guestForm, fulfillmentType);
       const firstInvalidKey = Object.keys(errors)[0] as
         | keyof GuestFormState
         | undefined;
@@ -421,7 +491,7 @@ export function CheckoutClient({
         setGuestFieldErrors(errors);
         setSubmitError(
           errors[firstInvalidKey] ??
-            "Please complete all required delivery details."
+            "Please complete all required checkout details."
         );
         const invalidEl = document.getElementById(`guest-${firstInvalidKey}`);
         if (invalidEl) {
@@ -430,8 +500,29 @@ export function CheckoutClient({
         }
         return;
       }
-    } else if (!selectedAddressId) {
-      setSubmitError("Please select or add a delivery address first.");
+    } else if (fulfillmentType === "delivery" && !selectedAddressId) {
+      setSubmitError(
+        "Please select or add a delivery address, or switch to Free Showroom Pickup."
+      );
+      return;
+    } else if (fulfillmentType === "store_pickup") {
+      if (pickupContactName.trim().length < 2) {
+        setSubmitError("Enter the name of the person collecting the order.");
+        return;
+      }
+      if (!normalizeClientIndianMobile(pickupContactPhone)) {
+        setSubmitError(
+          "Enter a valid 10-digit Indian mobile number for showroom pickup updates."
+        );
+        return;
+      }
+    }
+
+    if (!validation.delivery.serviceable) {
+      setSubmitError(
+        validation.delivery.blockingReason ??
+          validation.delivery.statusMessage
+      );
       return;
     }
 
@@ -442,16 +533,26 @@ export function CheckoutClient({
     try {
       const payload = isGuest
         ? {
+            fulfillmentType,
             guest: {
               fullName: guestForm.fullName.trim(),
               phone: guestForm.phone.trim(),
               email: guestForm.email.trim() || undefined,
-              line1: guestForm.line1.trim(),
-              line2: guestForm.line2.trim() || undefined,
-              landmark: guestForm.landmark.trim() || undefined,
-              city: guestForm.city.trim(),
-              state: guestForm.state.trim(),
-              pincode: guestForm.pincode.trim(),
+              line1:
+                fulfillmentType === "delivery" ? guestForm.line1.trim() : "",
+              line2:
+                fulfillmentType === "delivery"
+                  ? guestForm.line2.trim() || undefined
+                  : undefined,
+              landmark:
+                fulfillmentType === "delivery"
+                  ? guestForm.landmark.trim() || undefined
+                  : undefined,
+              city: fulfillmentType === "delivery" ? guestForm.city.trim() : "",
+              state:
+                fulfillmentType === "delivery" ? guestForm.state.trim() : "",
+              pincode:
+                fulfillmentType === "delivery" ? guestForm.pincode.trim() : "",
             },
             items: guestValidCartPayload,
             paymentProvider: selectedProvider,
@@ -459,7 +560,17 @@ export function CheckoutClient({
             notes: notes.trim() || undefined,
           }
         : {
-            addressId: selectedAddressId,
+            fulfillmentType,
+            addressId:
+              fulfillmentType === "delivery" ? selectedAddressId : null,
+            pickupContactName:
+              fulfillmentType === "store_pickup"
+                ? pickupContactName.trim()
+                : undefined,
+            pickupContactPhone:
+              fulfillmentType === "store_pickup"
+                ? pickupContactPhone.trim()
+                : undefined,
             paymentProvider: selectedProvider,
             idempotencyKey: key,
             notes: notes.trim() || undefined,
@@ -570,10 +681,16 @@ export function CheckoutClient({
               Order Summary ({validation.itemCount} item
               {validation.itemCount === 1 ? "" : "s"})
             </p>
-            <p className="text-[11px] text-status-success font-medium">
-              {validation.deliveryFee === 0
-                ? "FREE Showroom Delivery"
-                : `Delivery ${formatINR(validation.deliveryFee)}`}
+            <p className="text-[11px] font-medium text-status-success">
+              {fulfillmentType === "store_pickup"
+                ? "FREE Showroom Pickup (Sakoli)"
+                : !validation.delivery.pincodeEntered
+                  ? "Enter PIN to check delivery"
+                  : !validation.delivery.serviceable
+                    ? "Delivery confirmation needed"
+                    : validation.deliveryFee === 0
+                      ? `FREE Delivery (${validation.delivery.zoneName ?? "Local"})`
+                      : `Delivery ${formatINR(validation.deliveryFee)}`}
             </p>
           </div>
           <p className="price-numeric shrink-0 font-display text-lg font-bold text-ink-primary">
@@ -649,16 +766,96 @@ export function CheckoutClient({
             </div>
           )}
 
-          {/* Step 1: Guest Delivery Form OR Signed-In Saved Addresses */}
+          {/* Fulfillment Selector: Home Delivery vs Free Sakoli Showroom Pickup */}
+          <Card>
+            <CardHeader className="border-b border-line pb-3.5">
+              <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
+                <Truck
+                  className="h-5 w-5 text-brand-primary"
+                  aria-hidden="true"
+                />
+                <span>Choose Delivery or Showroom Pickup</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-3 pt-4 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setFulfillmentType("delivery")}
+                aria-pressed={fulfillmentType === "delivery"}
+                className={cn(
+                  "flex items-start gap-3 rounded-token-md border p-3.5 text-left transition-colors",
+                  fulfillmentType === "delivery"
+                    ? "border-brand-primary bg-brand-primary/[0.05] ring-1 ring-brand-primary/20"
+                    : "border-line bg-canvas hover:border-brand-primary/40"
+                )}
+              >
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-token-sm bg-subtle text-brand-primary">
+                  <Truck className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 space-y-0.5">
+                  <p className="font-display text-sm font-bold text-ink-primary">
+                    Home Delivery
+                  </p>
+                  <p className="text-xs text-ink-secondary">
+                    Porter delivery based on your 6-digit PIN code
+                  </p>
+                </div>
+              </button>
+
+              {validation.delivery.storePickupEnabled && (
+                <button
+                  type="button"
+                  onClick={() => setFulfillmentType("store_pickup")}
+                  aria-pressed={fulfillmentType === "store_pickup"}
+                  className={cn(
+                    "flex items-start gap-3 rounded-token-md border p-3.5 text-left transition-colors",
+                    fulfillmentType === "store_pickup"
+                      ? "border-brand-primary bg-brand-primary/[0.05] ring-1 ring-brand-primary/20"
+                      : "border-line bg-canvas hover:border-brand-primary/40"
+                  )}
+                >
+                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-token-sm bg-status-success/12 text-status-success">
+                    <Store className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="font-display text-sm font-bold text-ink-primary">
+                        Showroom Pickup
+                      </p>
+                      <Badge variant="success" className="text-[10px]">
+                        FREE (₹0)
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-ink-secondary">
+                      Collect from Gonal showroom, Sakoli
+                    </p>
+                  </div>
+                </button>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Step 1: Guest Contact/Address OR Signed-In Saved Addresses / Pickup */}
           {isGuest ? (
             <Card>
               <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-line pb-4">
                 <CardTitle className="flex items-center gap-2 text-lg">
-                  <MapPin
-                    className="h-5 w-5 text-brand-primary"
-                    aria-hidden="true"
-                  />
-                  <span>1. Contact &amp; Delivery Address</span>
+                  {fulfillmentType === "store_pickup" ? (
+                    <Store
+                      className="h-5 w-5 text-brand-primary"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <MapPin
+                      className="h-5 w-5 text-brand-primary"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>
+                    {fulfillmentType === "store_pickup"
+                      ? "1. Pickup Contact Details"
+                      : "1. Contact & Delivery Address"}
+                  </span>
                 </CardTitle>
                 {(draftRestored ||
                   Object.values(guestForm).some((v) => v.trim().length > 0)) && (
@@ -762,6 +959,20 @@ export function CheckoutClient({
                   )}
                 </div>
 
+                {fulfillmentType === "store_pickup" ? (
+                  <div className="rounded-token-md border border-status-success/30 bg-status-success-bg/60 p-4 text-xs sm:text-sm">
+                    <p className="font-bold text-ink-primary">
+                      {validation.delivery.storePickupLabel}
+                    </p>
+                    <p className="mt-1 text-ink-secondary">
+                      {validation.delivery.storePickupAddress}
+                    </p>
+                    <p className="mt-1.5 text-xs text-ink-secondary">
+                      {validation.delivery.storePickupInstructions}
+                    </p>
+                  </div>
+                ) : (
+                  <>
                 <div className="space-y-1">
                   <label
                     htmlFor="guest-line1"
@@ -776,7 +987,7 @@ export function CheckoutClient({
                     required
                     value={guestForm.line1}
                     onChange={(e) => updateGuestField("line1", e.target.value)}
-                    placeholder="House 14, MG Road, Near Central Market"
+                    placeholder="House 14, Main Road, Sakoli"
                     aria-invalid={Boolean(guestFieldErrors.line1)}
                   />
                   {guestFieldErrors.line1 && (
@@ -839,7 +1050,7 @@ export function CheckoutClient({
                       required
                       value={guestForm.city}
                       onChange={(e) => updateGuestField("city", e.target.value)}
-                      placeholder="Pune"
+                      placeholder="Sakoli / Bhandara / Nagpur"
                       aria-invalid={Boolean(guestFieldErrors.city)}
                     />
                     {guestFieldErrors.city && (
@@ -896,7 +1107,7 @@ export function CheckoutClient({
                           e.target.value.replace(/\D/g, "").slice(0, 6)
                         )
                       }
-                      placeholder="411001"
+                      placeholder="6-digit PIN"
                       aria-invalid={Boolean(guestFieldErrors.pincode)}
                     />
                     {guestFieldErrors.pincode && (
@@ -904,6 +1115,125 @@ export function CheckoutClient({
                         {guestFieldErrors.pincode}
                       </p>
                     )}
+                  </div>
+                </div>
+
+                {/* Live PIN Serviceability & Porter Charge Feedback */}
+                {validation.delivery.pincodeEntered && (
+                  <div
+                    role="status"
+                    className={cn(
+                      "space-y-2 rounded-token-md border p-3.5 text-xs sm:text-sm",
+                      validation.delivery.serviceable
+                        ? "border-status-success/30 bg-status-success-bg/70 text-ink-primary"
+                        : "border-status-warning/40 bg-status-warning-bg/70 text-ink-primary"
+                    )}
+                  >
+                    <div className="flex items-start gap-2">
+                      {validation.delivery.serviceable ? (
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-status-success" />
+                      ) : (
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-status-warning" />
+                      )}
+                      <div className="space-y-1">
+                        <p className="font-semibold">
+                          {validation.delivery.statusMessage}
+                        </p>
+                        {validation.delivery.serviceable && (
+                          <p className="text-xs text-ink-secondary">
+                            {validation.delivery.pricingLabel}:{" "}
+                            <strong className="price-numeric text-ink-primary">
+                              {validation.deliveryFee === 0
+                                ? "FREE (₹0)"
+                                : formatINR(validation.deliveryFee)}
+                            </strong>
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    {!validation.delivery.serviceable && (
+                      <div className="flex flex-wrap gap-2 pl-6 pt-1">
+                        {validation.delivery.storePickupEnabled && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="primary"
+                            onClick={() => setFulfillmentType("store_pickup")}
+                          >
+                            <Store className="h-3.5 w-3.5" />
+                            <span>Switch to Free Showroom Pickup (₹0)</span>
+                          </Button>
+                        )}
+                        <Button
+                          asChild
+                          size="sm"
+                          variant="outline"
+                          className="bg-surface"
+                        >
+                          <Link href="/support">Contact Sakoli Showroom</Link>
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          ) : fulfillmentType === "store_pickup" ? (
+            <Card>
+              <CardHeader className="border-b border-line pb-4">
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <Store
+                    className="h-5 w-5 text-brand-primary"
+                    aria-hidden="true"
+                  />
+                  <span>1. Showroom Pickup Details (Sakoli)</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4 pt-5">
+                <div className="rounded-token-md border border-status-success/30 bg-status-success-bg/60 p-4 text-xs sm:text-sm">
+                  <p className="font-bold text-ink-primary">
+                    {validation.delivery.storePickupLabel}
+                  </p>
+                  <p className="mt-1 text-ink-secondary">
+                    {validation.delivery.storePickupAddress}
+                  </p>
+                  <p className="mt-1.5 text-xs text-ink-secondary">
+                    {validation.delivery.storePickupInstructions}
+                  </p>
+                </div>
+
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="pickup-name"
+                      className="block text-xs font-semibold text-ink-primary"
+                    >
+                      Collector Full Name *
+                    </label>
+                    <Input
+                      id="pickup-name"
+                      value={pickupContactName}
+                      onChange={(e) => setPickupContactName(e.target.value)}
+                      placeholder="Full name"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="pickup-phone"
+                      className="block text-xs font-semibold text-ink-primary"
+                    >
+                      Mobile Number (10-digit) *
+                    </label>
+                    <Input
+                      id="pickup-phone"
+                      type="tel"
+                      inputMode="numeric"
+                      value={pickupContactPhone}
+                      onChange={(e) => setPickupContactPhone(e.target.value)}
+                      placeholder="9876543210"
+                    />
                   </div>
                 </div>
               </CardContent>
@@ -1208,6 +1538,65 @@ export function CheckoutClient({
                     </form>
                   </div>
                 )}
+
+                {/* Signed-in Saved Address PIN Serviceability Banner */}
+                {selectedAddressId && validation.delivery.pincodeEntered && (
+                  <div
+                    role="status"
+                    className={cn(
+                      "space-y-2 rounded-token-md border p-3.5 text-xs sm:text-sm",
+                      validation.delivery.serviceable
+                        ? "border-status-success/30 bg-status-success-bg/70 text-ink-primary"
+                        : "border-status-warning/40 bg-status-warning-bg/70 text-ink-primary"
+                    )}
+                  >
+                    <div className="flex items-start gap-2">
+                      {validation.delivery.serviceable ? (
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-status-success" />
+                      ) : (
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-status-warning" />
+                      )}
+                      <div className="space-y-1">
+                        <p className="font-semibold">
+                          {validation.delivery.statusMessage}
+                        </p>
+                        {validation.delivery.serviceable && (
+                          <p className="text-xs text-ink-secondary">
+                            {validation.delivery.pricingLabel}:{" "}
+                            <strong className="price-numeric text-ink-primary">
+                              {validation.deliveryFee === 0
+                                ? "FREE (₹0)"
+                                : formatINR(validation.deliveryFee)}
+                            </strong>
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    {!validation.delivery.serviceable && (
+                      <div className="flex flex-wrap gap-2 pl-6 pt-1">
+                        {validation.delivery.storePickupEnabled && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="primary"
+                            onClick={() => setFulfillmentType("store_pickup")}
+                          >
+                            <Store className="h-3.5 w-3.5" />
+                            <span>Switch to Free Showroom Pickup (₹0)</span>
+                          </Button>
+                        )}
+                        <Button
+                          asChild
+                          size="sm"
+                          variant="outline"
+                          className="bg-surface"
+                        >
+                          <Link href="/support">Contact Sakoli Showroom</Link>
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
               </CardContent>
             </Card>
           )}
@@ -1416,14 +1805,35 @@ export function CheckoutClient({
                   </span>
                 </div>
               )}
-              <div className="flex justify-between">
-                <span className="text-ink-secondary">
-                  Showroom Local Delivery
-                </span>
-                <span className="font-semibold text-status-success">
-                  {validation.deliveryFee === 0
-                    ? "FREE"
-                    : formatINR(validation.deliveryFee)}
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="text-ink-secondary">
+                    {fulfillmentType === "store_pickup"
+                      ? "Showroom Pickup (Sakoli)"
+                      : validation.delivery.pricingLabel}
+                  </span>
+                </div>
+                <span
+                  className={cn(
+                    "price-numeric shrink-0 font-semibold",
+                    fulfillmentType === "store_pickup" ||
+                      (validation.delivery.serviceable &&
+                        validation.deliveryFee === 0)
+                      ? "text-status-success"
+                      : validation.delivery.serviceable
+                        ? "text-ink-primary"
+                        : "text-status-warning"
+                  )}
+                >
+                  {fulfillmentType === "store_pickup"
+                    ? "FREE (₹0)"
+                    : !validation.delivery.pincodeEntered
+                      ? "Enter PIN"
+                      : !validation.delivery.serviceable
+                        ? "Confirm with Store"
+                        : validation.deliveryFee === 0
+                          ? "FREE (₹0)"
+                          : formatINR(validation.deliveryFee)}
                 </span>
               </div>
               <div className="flex justify-between border-t border-line pt-3 text-base font-bold text-ink-primary">
@@ -1450,8 +1860,13 @@ export function CheckoutClient({
               variant="accent"
               disabled={
                 submitting ||
-                !validation.canCheckout ||
-                (!isGuest && !selectedAddressId)
+                validating ||
+                validation.items.length === 0 ||
+                validation.issues.length > 0 ||
+                !validation.delivery.serviceable ||
+                (!isGuest &&
+                  fulfillmentType === "delivery" &&
+                  !selectedAddressId)
               }
               onClick={handlePlaceOrder}
               className="w-full"
@@ -1468,8 +1883,14 @@ export function CheckoutClient({
                 <>
                   <Lock className="h-4 w-4" aria-hidden="true" />
                   <span>
-                    {isGuest ? "Place Guest Order" : "Place Order"} ·{" "}
-                    {formatINR(validation.payableTotal)}
+                    {fulfillmentType === "store_pickup"
+                      ? isGuest
+                        ? "Confirm Pickup Order (Guest)"
+                        : "Confirm Pickup Order"
+                      : isGuest
+                        ? "Place Guest Order"
+                        : "Place Order"}{" "}
+                    · {formatINR(validation.payableTotal)}
                   </span>
                 </>
               )}

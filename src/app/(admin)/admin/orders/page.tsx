@@ -10,6 +10,7 @@ import {
   PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_META,
 } from "@/lib/orders/constants";
+import { DELIVERY_STATUS_META } from "@/lib/delivery/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -23,7 +24,13 @@ export const metadata: Metadata = {
 export default async function AdminOrdersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; payment?: string; q?: string }>;
+  searchParams: Promise<{
+    status?: string;
+    payment?: string;
+    fulfillment?: string;
+    deliveryFilter?: string;
+    q?: string;
+  }>;
 }) {
   const params = await searchParams;
 
@@ -32,6 +39,8 @@ export default async function AdminOrdersPage({
     getAdminOrders({
       status: params.status,
       paymentStatus: params.payment,
+      fulfillment: params.fulfillment,
+      deliveryFilter: params.deliveryFilter,
       q: params.q,
     }),
   ]);
@@ -60,7 +69,7 @@ export default async function AdminOrdersPage({
           method="get"
           className="grid gap-3 md:grid-cols-12"
         >
-          <div className="relative md:col-span-5">
+          <div className="relative md:col-span-4">
             <Search
               className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-ink-secondary"
               aria-hidden="true"
@@ -69,12 +78,25 @@ export default async function AdminOrdersPage({
               name="q"
               type="search"
               defaultValue={params.q ?? ""}
-              placeholder="Search order #, customer name, phone, email..."
+              placeholder="Search order #, name, phone..."
               className="pl-9"
             />
           </div>
 
-          <div className="md:col-span-3">
+          <div className="md:col-span-2">
+            <select
+              name="fulfillment"
+              aria-label="Filter by fulfillment type"
+              defaultValue={params.fulfillment ?? "all"}
+              className="min-h-[44px] w-full rounded-token-md border border-line bg-surface px-3 text-sm text-ink-primary"
+            >
+              <option value="all">Delivery + Pickup</option>
+              <option value="delivery">Home Delivery</option>
+              <option value="store_pickup">Showroom Pickup</option>
+            </select>
+          </div>
+
+          <div className="md:col-span-2">
             <select
               name="status"
               aria-label="Filter by order status"
@@ -147,6 +169,29 @@ export default async function AdminOrdersPage({
                       <Badge variant={statusMeta.variant}>
                         {statusMeta.label}
                       </Badge>
+                      {order.fulfillmentType === "store_pickup" ? (
+                        <Badge variant="success">Showroom Pickup</Badge>
+                      ) : (
+                        <Badge variant="info">
+                          Delivery
+                          {order.deliveryZoneName
+                            ? ` · ${order.deliveryZoneName}`
+                            : ""}
+                        </Badge>
+                      )}
+                      {order.delivery && (
+                        <Badge
+                          variant={
+                            DELIVERY_STATUS_META[order.delivery.deliveryStatus]
+                              .variant
+                          }
+                        >
+                          {
+                            DELIVERY_STATUS_META[order.delivery.deliveryStatus]
+                              .label
+                          }
+                        </Badge>
+                      )}
                       <Badge variant={paymentMeta.variant}>
                         {paymentMeta.label}
                       </Badge>

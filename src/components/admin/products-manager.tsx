@@ -59,11 +59,15 @@ export interface AdminProductRow {
   selling_price: number;
   mrp: number;
   stock_qty: number;
+  low_stock_threshold: number;
   short_description: string | null;
   description: string | null;
   warranty_summary: string | null;
   delivery_info: string | null;
   installation_info: string | null;
+  delivery_scope: "all_serviceable" | "local_only" | "pickup_only";
+  custom_delivery_fee: number | null;
+  pickup_eligible: boolean;
   status: "draft" | "published" | "archived";
   is_featured: boolean;
   is_bestseller: boolean;
@@ -178,6 +182,7 @@ export function ProductsManager({
       "isBestseller",
       "isNewArrival",
       "isClearance",
+      "pickupEligible",
     ]) {
       formData.set(flag, formData.get(flag) === "on" ? "true" : "false");
     }
@@ -483,6 +488,85 @@ export function ProductsManager({
                     placeholder="Detailed product overview for customers"
                   />
                 </div>
+              </div>
+
+              {/* Delivery Pricing, Restrictions & Low-Stock Threshold */}
+              <div className="space-y-3 rounded-token-md border border-line bg-canvas p-4">
+                <div>
+                  <p className="text-sm font-semibold text-ink-primary">
+                    Delivery Pricing &amp; Stock Alert Rules
+                  </p>
+                  <p className="text-xs text-ink-secondary">
+                    Leave Product-Specific Delivery Charge blank to use the
+                    Area&apos;s standard Porter rate. Entering a value replaces
+                    the area rate for this product (never stacked).
+                  </p>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-ink-primary">
+                      Delivery Scope
+                    </label>
+                    <select
+                      name="deliveryScope"
+                      defaultValue={editing?.delivery_scope ?? "all_serviceable"}
+                      className="min-h-[44px] w-full rounded-token-md border border-line bg-surface px-3 text-sm text-ink-primary"
+                    >
+                      <option value="all_serviceable">
+                        All Configured Delivery Areas
+                      </option>
+                      <option value="local_only">
+                        Local Areas Only (e.g. Sakoli)
+                      </option>
+                      <option value="pickup_only">
+                        Sakoli Showroom Pickup Only
+                      </option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-ink-primary">
+                      Product-Specific Delivery Charge (₹, optional)
+                    </label>
+                    <Input
+                      name="customDeliveryFee"
+                      type="number"
+                      min={0}
+                      step="1"
+                      defaultValue={
+                        editing?.custom_delivery_fee !== null &&
+                        editing?.custom_delivery_fee !== undefined
+                          ? String(editing.custom_delivery_fee)
+                          : ""
+                      }
+                      placeholder="Blank = Area rate"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-ink-primary">
+                      Low-Stock Alert Threshold
+                    </label>
+                    <Input
+                      name="lowStockThreshold"
+                      type="number"
+                      min={0}
+                      max={999}
+                      step="1"
+                      defaultValue={editing?.low_stock_threshold ?? 3}
+                    />
+                  </div>
+                </div>
+
+                <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-ink-primary">
+                  <input
+                    type="checkbox"
+                    name="pickupEligible"
+                    defaultChecked={editing ? editing.pickup_eligible : true}
+                    className="h-4 w-4 accent-brand-primary"
+                  />
+                  <span>Eligible for Free Sakoli Showroom Pickup</span>
+                </label>
               </div>
 
               {/* Merchandising Labels */}

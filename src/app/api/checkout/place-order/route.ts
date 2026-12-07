@@ -6,7 +6,6 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/admin";
 import {
-  computeServerDeliveryFee,
   validateCartItemsForCheckout,
   validateCustomerCartForCheckout,
 } from "@/lib/checkout/server";
@@ -19,89 +18,129 @@ import {
 } from "@/lib/checkout/guest-security";
 import { getEnabledPaymentAdapter } from "@/lib/payments/registry";
 
-const customerPlaceOrderSchema = z.object({
-  addressId: z.string().uuid("Please select a valid delivery address."),
-  paymentProvider: z.string().min(1, "Please select a payment method."),
-  idempotencyKey: z
-    .string()
-    .trim()
-    .min(8, "Missing checkout idempotency token.")
-    .max(128, "Invalid checkout idempotency token."),
-  notes: z
-    .string()
-    .trim()
-    .max(500, "Delivery notes must be 500 characters or fewer.")
-    .optional(),
-});
+const customerPlaceOrderSchema = z
+  .object({
+    fulfillmentType: z.enum(["delivery", "store_pickup"]).default("delivery"),
+    addressId: z.string().uuid("Please select a valid delivery address.").optional().nullable(),
+    pickupContactName: z.string().trim().max(100).optional(),
+    pickupContactPhone: z.string().trim().max(24).optional(),
+    paymentProvider: z.string().min(1, "Please select a payment method."),
+    idempotencyKey: z
+      .string()
+      .trim()
+      .min(8, "Missing checkout idempotency token.")
+      .max(128, "Invalid checkout idempotency token."),
+    notes: z
+      .string()
+      .trim()
+      .max(500, "Delivery notes must be 500 characters or fewer.")
+      .optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.fulfillmentType === "delivery" && !data.addressId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["addressId"],
+        message: "Please select a delivery address or switch to Free Showroom Pickup.",
+      });
+    }
+  });
 
-const guestPlaceOrderSchema = z.object({
-  guest: z.object({
-    fullName: z
+const guestPlaceOrderSchema = z
+  .object({
+    fulfillmentType: z.enum(["delivery", "store_pickup"]).default("delivery"),
+    guest: z.object({
+      fullName: z
+        .string()
+        .trim()
+        .min(2, "Please enter your full name (at least 2 characters).")
+        .max(100, "Name is too long."),
+      phone: z
+        .string()
+        .trim()
+        .refine(
+          (val) => normalizeIndianMobile(val) !== null,
+          "Please enter a valid 10-digit Indian mobile number."
+        ),
+      email: z
+        .string()
+        .trim()
+        .optional()
+        .transform((v) => (v && v.length > 0 ? v.toLowerCase() : undefined))
+        .refine(
+          (v) => !v || z.string().email().safeParse(v).success,
+          "Please enter a valid email address."
+        ),
+      line1: z.string().trim().max(200).optional().default(""),
+      line2: z
+        .string()
+        .trim()
+        .max(200)
+        .optional()
+        .transform((v) => (v && v.length > 0 ? v : null)),
+      landmark: z
+        .string()
+        .trim()
+        .max(120)
+        .optional()
+        .transform((v) => (v && v.length > 0 ? v : null)),
+      city: z.string().trim().max(80).optional().default(""),
+      state: z.string().trim().max(80).optional().default(""),
+      pincode: z.string().trim().max(10).optional().default(""),
+    }),
+    items: z
+      .array(
+        z.object({
+          productId: z.string().uuid("Invalid product in cart."),
+          quantity: z.number().int().min(1).max(20),
+        })
+      )
+      .min(1, "Your cart is empty.")
+      .max(50),
+    paymentProvider: z.string().min(1, "Please select a payment method."),
+    idempotencyKey: z
       .string()
       .trim()
-      .min(2, "Please enter your full name (at least 2 characters).")
-      .max(100, "Name is too long."),
-    phone: z
+      .min(8, "Missing checkout idempotency token.")
+      .max(128, "Invalid checkout idempotency token."),
+    notes: z
       .string()
       .trim()
-      .refine(
-        (val) => normalizeIndianMobile(val) !== null,
-        "Please enter a valid 10-digit Indian mobile number."
-      ),
-    email: z
-      .string()
-      .trim()
-      .optional()
-      .transform((v) => (v && v.length > 0 ? v.toLowerCase() : undefined))
-      .refine(
-        (v) => !v || z.string().email().safeParse(v).success,
-        "Please enter a valid email address."
-      ),
-    line1: z
-      .string()
-      .trim()
-      .min(4, "House/Flat number and street address is required.")
-      .max(200),
-    line2: z
-      .string()
-      .trim()
-      .max(200)
-      .optional()
-      .transform((v) => (v && v.length > 0 ? v : null)),
-    landmark: z
-      .string()
-      .trim()
-      .max(120)
-      .optional()
-      .transform((v) => (v && v.length > 0 ? v : null)),
-    city: z.string().trim().min(2, "City / Town is required.").max(80),
-    state: z.string().trim().min(2, "State is required.").max(80),
-    pincode: z
-      .string()
-      .trim()
-      .regex(/^[0-9]{6}$/, "PIN code must be exactly 6 digits."),
-  }),
-  items: z
-    .array(
-      z.object({
-        productId: z.string().uuid("Invalid product in cart."),
-        quantity: z.number().int().min(1).max(20),
-      })
-    )
-    .min(1, "Your cart is empty.")
-    .max(50),
-  paymentProvider: z.string().min(1, "Please select a payment method."),
-  idempotencyKey: z
-    .string()
-    .trim()
-    .min(8, "Missing checkout idempotency token.")
-    .max(128, "Invalid checkout idempotency token."),
-  notes: z
-    .string()
-    .trim()
-    .max(500, "Delivery notes must be 500 characters or fewer.")
-    .optional(),
-});
+      .max(500, "Delivery notes must be 500 characters or fewer.")
+      .optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.fulfillmentType === "delivery") {
+      if (data.guest.line1.trim().length < 4) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["guest", "line1"],
+          message: "House/Flat number and street address is required.",
+        });
+      }
+      if (data.guest.city.trim().length < 2) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["guest", "city"],
+          message: "City / Town is required.",
+        });
+      }
+      if (data.guest.state.trim().length < 2) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["guest", "state"],
+          message: "State is required.",
+        });
+      }
+      if (!/^[0-9]{6}$/.test(data.guest.pincode.trim())) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["guest", "pincode"],
+          message: "PIN code must be exactly 6 digits.",
+        });
+      }
+    }
+  });
 
 interface AtomicOrderRpcResult {
   order_id: string;
@@ -112,6 +151,7 @@ interface AtomicOrderRpcResult {
   payment_method: string;
   payment_status: string;
   order_status: string;
+  fulfillment_type?: string;
   already_existed: boolean;
 }
 
@@ -119,15 +159,13 @@ interface AtomicOrderRpcResult {
  * POST /api/checkout/place-order
  *
  * Supports BOTH:
- * 1. Signed-in customers (`user !== null`): uses verified saved address + DB cart + `create_order_atomic`.
- * 2. Guest shoppers (`user === null`): validates guest delivery details + cart items against live DB,
- *    creates order atomically via `create_guest_order_atomic` with a hashed 256-bit tracking token,
- *    and sets an `HttpOnly` secure tracking cookie.
+ * 1. Signed-in customers (`user !== null`): Home Delivery OR Free Sakoli Showroom Pickup.
+ * 2. Guest shoppers (`user === null`): Home Delivery OR Free Sakoli Showroom Pickup.
  *
  * Security invariants:
- * - Never trusts client-submitted prices, discounts, or payment status.
- * - Rejects disabled/unsupported payment providers.
- * - Uses atomic PostgreSQL `FOR UPDATE` stock locking and idempotency keys.
+ * - Never trusts client-submitted prices, discounts, delivery charges, or payment status.
+ * - Enforces live DB PIN serviceability & Porter pricing precedence server-side.
+ * - Uses atomic PostgreSQL `FOR UPDATE` immediate stock deduction and idempotency keys.
  */
 export async function POST(request: NextRequest) {
   if (!isSupabaseConfigured()) {
@@ -152,7 +190,7 @@ export async function POST(request: NextRequest) {
   const serviceClient = createSupabaseServiceClient();
 
   // =========================================================================
-  // PATH A: AUTHENTICATED CUSTOMER CHECKOUT (Preserved from M5)
+  // PATH A: AUTHENTICATED CUSTOMER CHECKOUT
   // =========================================================================
   if (user) {
     const parsed = customerPlaceOrderSchema.safeParse(body);
@@ -174,15 +212,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const isPickup = parsed.data.fulfillmentType === "store_pickup";
+
     const [{ data: address }, { data: profile }] = await Promise.all([
-      supabase
-        .from("addresses")
-        .select(
-          "id, label, recipient_name, phone, line1, line2, landmark, city, state, pincode"
-        )
-        .eq("id", parsed.data.addressId)
-        .eq("user_id", user.id)
-        .maybeSingle(),
+      !isPickup && parsed.data.addressId
+        ? supabase
+            .from("addresses")
+            .select(
+              "id, label, recipient_name, phone, line1, line2, landmark, city, state, pincode"
+            )
+            .eq("id", parsed.data.addressId)
+            .eq("user_id", user.id)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
       supabase
         .from("profiles")
         .select("email, full_name, phone")
@@ -190,7 +232,7 @@ export async function POST(request: NextRequest) {
         .maybeSingle(),
     ]);
 
-    if (!address) {
+    if (!isPickup && !address) {
       return NextResponse.json(
         {
           error:
@@ -204,7 +246,7 @@ export async function POST(request: NextRequest) {
     const { data: existingOrder } = await supabase
       .from("orders")
       .select(
-        "id, order_number, subtotal, delivery_fee, total_amount, payment_method, payment_status, order_status"
+        "id, order_number, subtotal, delivery_fee, total_amount, payment_method, payment_status, order_status, fulfillment_type"
       )
       .eq("user_id", user.id)
       .eq("idempotency_key", parsed.data.idempotencyKey)
@@ -215,8 +257,16 @@ export async function POST(request: NextRequest) {
         orderId: existingOrder.id,
         orderNumber: existingOrder.order_number,
         amountInr: Number(existingOrder.total_amount),
-        customerName: address.recipient_name,
-        customerPhone: address.phone,
+        customerName:
+          address?.recipient_name ||
+          parsed.data.pickupContactName ||
+          profile?.full_name ||
+          "Customer",
+        customerPhone:
+          address?.phone ||
+          parsed.data.pickupContactPhone ||
+          profile?.phone ||
+          "",
       });
 
       return NextResponse.json({
@@ -228,14 +278,19 @@ export async function POST(request: NextRequest) {
         paymentMethod: existingOrder.payment_method,
         paymentStatus: existingOrder.payment_status,
         orderStatus: existingOrder.order_status,
+        fulfillmentType: existingOrder.fulfillment_type ?? "delivery",
         alreadyExisted: true,
         isGuest: false,
         payment,
       });
     }
 
-    const validation = await validateCustomerCartForCheckout(user.id);
-    if (!validation.canCheckout) {
+    const validation = await validateCustomerCartForCheckout(user.id, {
+      fulfillmentType: parsed.data.fulfillmentType,
+      pincode: isPickup ? null : address?.pincode ?? null,
+    });
+
+    if (validation.items.length === 0 || validation.issues.length > 0) {
       return NextResponse.json(
         {
           error:
@@ -247,35 +302,91 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const shippingSnapshot = {
-      addressId: address.id,
-      label: address.label,
-      recipientName: address.recipient_name,
-      phone: address.phone,
-      line1: address.line1,
-      line2: address.line2,
-      landmark: address.landmark,
-      city: address.city,
-      state: address.state,
-      pincode: address.pincode,
-    };
+    if (!validation.delivery.serviceable) {
+      return NextResponse.json(
+        {
+          error:
+            validation.delivery.blockingReason ??
+            validation.delivery.statusMessage,
+        },
+        { status: 409 }
+      );
+    }
 
-    const deliveryFee = computeServerDeliveryFee(validation.subtotal);
+    if (!isPickup && adapter.method === "cod" && !validation.delivery.codAllowed) {
+      return NextResponse.json(
+        {
+          error:
+            "Cash on Delivery is not enabled for this delivery area. Please contact our Sakoli showroom or choose Free Showroom Pickup.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const customerName = isPickup
+      ? parsed.data.pickupContactName?.trim() ||
+        profile?.full_name?.trim() ||
+        "Customer"
+      : address!.recipient_name || profile?.full_name || "Customer";
+
+    const rawPhone = isPickup
+      ? parsed.data.pickupContactPhone?.trim() || profile?.phone?.trim() || ""
+      : address!.phone || profile?.phone || "";
+
+    const normalizedCustomerPhone = isPickup
+      ? normalizeIndianMobile(rawPhone)
+      : rawPhone;
+
+    if (isPickup && !normalizedCustomerPhone) {
+      return NextResponse.json(
+        {
+          error:
+            "Please enter a valid 10-digit Indian mobile number for showroom pickup updates.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const shippingSnapshot = isPickup
+      ? {
+          type: "store_pickup",
+          label: "Free Showroom Pickup",
+          recipientName: customerName,
+          phone: normalizedCustomerPhone ?? rawPhone,
+          line1: validation.delivery.storePickupAddress,
+          city: "Sakoli",
+          state: "Maharashtra",
+          pincode: "",
+        }
+      : {
+          addressId: address!.id,
+          label: address!.label,
+          recipientName: address!.recipient_name,
+          phone: address!.phone,
+          line1: address!.line1,
+          line2: address!.line2,
+          landmark: address!.landmark,
+          city: address!.city,
+          state: address!.state,
+          pincode: address!.pincode,
+        };
 
     const { data: rpcData, error: rpcError } = await serviceClient.rpc(
       "create_order_atomic",
       {
         p_user_id: user.id,
-        p_customer_name:
-          address.recipient_name || profile?.full_name || "Customer",
-        p_customer_phone: address.phone || profile?.phone || "",
+        p_customer_name: customerName,
+        p_customer_phone: normalizedCustomerPhone ?? rawPhone,
         p_customer_email: profile?.email || user.email || null,
         p_shipping_address: shippingSnapshot,
         p_payment_method: adapter.method,
         p_payment_provider: adapter.id,
         p_notes: parsed.data.notes ?? null,
         p_idempotency_key: parsed.data.idempotencyKey,
-        p_delivery_fee: deliveryFee,
+        p_delivery_fee: validation.delivery.deliveryFee,
+        p_fulfillment_type: parsed.data.fulfillmentType,
+        p_delivery_pricing_source: validation.delivery.pricingSource,
+        p_delivery_zone_name: validation.delivery.zoneName,
       }
     );
 
@@ -301,8 +412,8 @@ export async function POST(request: NextRequest) {
       orderId: created.order_id,
       orderNumber: created.order_number,
       amountInr: Number(created.total_amount),
-      customerName: address.recipient_name,
-      customerPhone: address.phone,
+      customerName,
+      customerPhone: normalizedCustomerPhone ?? rawPhone,
     });
 
     revalidateTag(CATALOG_CACHE_TAGS.products);
@@ -311,6 +422,7 @@ export async function POST(request: NextRequest) {
     revalidatePath("/account/orders");
     revalidatePath("/admin");
     revalidatePath("/admin/orders");
+    revalidatePath("/admin/inventory");
     revalidatePath("/products");
 
     return NextResponse.json({
@@ -322,6 +434,7 @@ export async function POST(request: NextRequest) {
       paymentMethod: created.payment_method,
       paymentStatus: created.payment_status,
       orderStatus: created.order_status,
+      fulfillmentType: created.fulfillment_type ?? parsed.data.fulfillmentType,
       alreadyExisted: Boolean(created.already_existed),
       isGuest: false,
       payment,
@@ -329,7 +442,7 @@ export async function POST(request: NextRequest) {
   }
 
   // =========================================================================
-  // PATH B: GUEST CHECKOUT (M6 — Default No-Login Flow)
+  // PATH B: GUEST CHECKOUT (Delivery OR Free Sakoli Showroom Pickup)
   // =========================================================================
   const parsedGuest = guestPlaceOrderSchema.safeParse(body);
   if (!parsedGuest.success) {
@@ -337,7 +450,7 @@ export async function POST(request: NextRequest) {
       {
         error:
           parsedGuest.error.issues[0]?.message ??
-          "Please fill in all required delivery fields.",
+          "Please fill in all required checkout fields.",
       },
       { status: 400 }
     );
@@ -362,8 +475,17 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const validation = await validateCartItemsForCheckout(parsedGuest.data.items);
-  if (!validation.canCheckout) {
+  const isGuestPickup = parsedGuest.data.fulfillmentType === "store_pickup";
+
+  const validation = await validateCartItemsForCheckout(
+    parsedGuest.data.items,
+    {
+      fulfillmentType: parsedGuest.data.fulfillmentType,
+      pincode: isGuestPickup ? null : parsedGuest.data.guest.pincode,
+    }
+  );
+
+  if (validation.items.length === 0 || validation.issues.length > 0) {
     return NextResponse.json(
       {
         error:
@@ -375,19 +497,54 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const shippingSnapshot = {
-    label: "Delivery Address",
-    recipientName: parsedGuest.data.guest.fullName,
-    phone: normalizedPhone,
-    line1: parsedGuest.data.guest.line1,
-    line2: parsedGuest.data.guest.line2,
-    landmark: parsedGuest.data.guest.landmark,
-    city: parsedGuest.data.guest.city,
-    state: parsedGuest.data.guest.state,
-    pincode: parsedGuest.data.guest.pincode,
-  };
+  if (!validation.delivery.serviceable) {
+    return NextResponse.json(
+      {
+        error:
+          validation.delivery.blockingReason ??
+          validation.delivery.statusMessage,
+      },
+      { status: 409 }
+    );
+  }
 
-  const deliveryFee = computeServerDeliveryFee(validation.subtotal);
+  if (
+    !isGuestPickup &&
+    adapter.method === "cod" &&
+    !validation.delivery.codAllowed
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          "Cash on Delivery is not enabled for this delivery area. Please contact our Sakoli showroom or choose Free Showroom Pickup.",
+      },
+      { status: 400 }
+    );
+  }
+
+  const shippingSnapshot = isGuestPickup
+    ? {
+        type: "store_pickup",
+        label: "Free Showroom Pickup",
+        recipientName: parsedGuest.data.guest.fullName,
+        phone: normalizedPhone,
+        line1: validation.delivery.storePickupAddress,
+        city: "Sakoli",
+        state: "Maharashtra",
+        pincode: "",
+      }
+    : {
+        label: "Delivery Address",
+        recipientName: parsedGuest.data.guest.fullName,
+        phone: normalizedPhone,
+        line1: parsedGuest.data.guest.line1,
+        line2: parsedGuest.data.guest.line2,
+        landmark: parsedGuest.data.guest.landmark,
+        city: parsedGuest.data.guest.city,
+        state: parsedGuest.data.guest.state,
+        pincode: parsedGuest.data.guest.pincode,
+      };
+
   const { rawToken, tokenHash } = generateGuestTrackingToken();
 
   const rpcItems = parsedGuest.data.items.map((item) => ({
@@ -408,7 +565,10 @@ export async function POST(request: NextRequest) {
       p_notes: parsedGuest.data.notes ?? null,
       p_idempotency_key: parsedGuest.data.idempotencyKey,
       p_guest_token_hash: tokenHash,
-      p_delivery_fee: deliveryFee,
+      p_delivery_fee: validation.delivery.deliveryFee,
+      p_fulfillment_type: parsedGuest.data.fulfillmentType,
+      p_delivery_pricing_source: validation.delivery.pricingSource,
+      p_delivery_zone_name: validation.delivery.zoneName,
     }
   );
 
@@ -441,6 +601,7 @@ export async function POST(request: NextRequest) {
   revalidateTag(CATALOG_CACHE_TAGS.products);
   revalidatePath("/admin");
   revalidatePath("/admin/orders");
+  revalidatePath("/admin/inventory");
   revalidatePath("/products");
 
   const response = NextResponse.json({
@@ -452,13 +613,12 @@ export async function POST(request: NextRequest) {
     paymentMethod: created.payment_method,
     paymentStatus: created.payment_status,
     orderStatus: created.order_status,
+    fulfillmentType: created.fulfillment_type ?? parsedGuest.data.fulfillmentType,
     alreadyExisted: Boolean(created.already_existed),
     isGuest: true,
     payment,
   });
 
-  // Set HttpOnly secure cookie so the guest can immediately view /checkout/success
-  // without exposing any secret token in the URL or localStorage.
   if (!created.already_existed) {
     const existingEntries = await readGuestOrderCookieEntries();
     const cookieVal = buildUpdatedGuestOrderCookieValue(
@@ -472,7 +632,7 @@ export async function POST(request: NextRequest) {
       sameSite: "lax",
       secure: process.env.NODE_ENV === "production",
       path: "/",
-      maxAge: 60 * 60 * 24 * 30, // 30 days
+      maxAge: 60 * 60 * 24 * 30,
     });
   }
 

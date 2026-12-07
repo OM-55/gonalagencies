@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Boxes,
   ExternalLink,
   FolderTree,
   Layers,
@@ -16,6 +17,7 @@ import {
   ShoppingBag,
   Store,
   Tag,
+  Truck,
 } from "lucide-react";
 import { signOutAdminAction } from "@/app/(admin-auth)/admin/login/actions";
 import { ColorModeToggle } from "@/components/theme/color-mode-toggle";
@@ -36,6 +38,8 @@ interface NavItem {
 const ADMIN_NAV_ITEMS: readonly NavItem[] = [
   { label: "Overview", href: "/admin", icon: LayoutDashboard, status: "ready" },
   { label: "Orders", href: "/admin/orders", icon: ShoppingBag, status: "ready" },
+  { label: "Delivery & Pickup", href: "/admin/delivery", icon: Truck, status: "ready" },
+  { label: "Inventory & Sale", href: "/admin/inventory", icon: Boxes, status: "ready" },
   { label: "Products", href: "/admin/products", icon: Package, status: "ready" },
   { label: "Categories", href: "/admin/categories", icon: FolderTree, status: "ready" },
   { label: "Subcategories", href: "/admin/subcategories", icon: Layers, status: "ready" },
@@ -47,6 +51,8 @@ const ADMIN_NAV_ITEMS: readonly NavItem[] = [
 const WARM_PREFETCH_ROUTES = [
   "/admin",
   "/admin/orders",
+  "/admin/delivery",
+  "/admin/inventory",
   "/admin/products",
   "/admin/categories",
   "/admin/subcategories",
@@ -57,6 +63,8 @@ const WARM_PREFETCH_ROUTES = [
 const ROUTE_TITLES: Record<string, string> = {
   "/admin": "Admin Overview",
   "/admin/orders": "Orders & Fulfillment",
+  "/admin/delivery": "Delivery & Pickup",
+  "/admin/inventory": "Inventory & Quick Sale",
   "/admin/products": "Products & Catalogue",
   "/admin/categories": "Categories",
   "/admin/subcategories": "Subcategories",

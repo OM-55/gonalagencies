@@ -8,6 +8,30 @@ import {
   verifyPhoneMatchConstantTime,
 } from "@/lib/checkout/guest-security";
 import type { OrderStatus, PaymentStatus } from "./constants";
+import type {
+  DeliveryPricingSource,
+  DispatchMode,
+  FulfillmentType,
+  OrderDeliveryStatus,
+} from "@/lib/delivery/types";
+
+export interface OrderDeliveryRecord {
+  fulfillmentType: FulfillmentType;
+  deliveryStatus: OrderDeliveryStatus;
+  assignedToName: string | null;
+  assignedToPhone: string | null;
+  dispatchMode: DispatchMode | null;
+  trackingReference: string | null;
+  scheduledDate: string | null;
+  scheduledSlot: string | null;
+  dispatchedAt: string | null;
+  deliveredAt: string | null;
+  failedAt: string | null;
+  failureReason: string | null;
+  attemptCount: number;
+  internalNotes: string | null;
+  updatedAt: string | null;
+}
 
 export interface ShippingAddressSnapshot {
   addressId?: string;
@@ -70,6 +94,13 @@ export interface OrderSummaryRecord {
   paymentMethod: string;
   paymentStatus: PaymentStatus;
   orderStatus: OrderStatus;
+  fulfillmentType: FulfillmentType;
+  deliveryPricingSource: DeliveryPricingSource;
+  deliveryZoneName: string | null;
+  customDeliveryNote: string | null;
+  inventoryState: "none" | "deducted" | "restocked";
+  restockedAt: string | null;
+  delivery: OrderDeliveryRecord | null;
   notes: string | null;
   createdAt: string;
   updatedAt: string;
@@ -80,6 +111,24 @@ export interface OrderSummaryRecord {
 export interface OrderDetailRecord extends OrderSummaryRecord {
   history: OrderStatusHistoryRecord[];
   payments: OrderPaymentRecord[];
+}
+
+interface RawDeliveryRow {
+  fulfillment_type?: FulfillmentType | null;
+  delivery_status?: OrderDeliveryStatus | null;
+  assigned_to_name?: string | null;
+  assigned_to_phone?: string | null;
+  dispatch_mode?: DispatchMode | null;
+  tracking_reference?: string | null;
+  scheduled_date?: string | null;
+  scheduled_slot?: string | null;
+  dispatched_at?: string | null;
+  delivered_at?: string | null;
+  failed_at?: string | null;
+  failure_reason?: string | null;
+  attempt_count?: number | null;
+  internal_notes?: string | null;
+  updated_at?: string | null;
 }
 
 interface RawOrderRow {
@@ -97,9 +146,17 @@ interface RawOrderRow {
   payment_method: string;
   payment_status: PaymentStatus;
   order_status: OrderStatus;
+  fulfillment_type?: FulfillmentType | null;
+  delivery_pricing_source?: DeliveryPricingSource | null;
+  delivery_zone_name?: string | null;
+  custom_delivery_note?: string | null;
+  inventory_state?: "none" | "deducted" | "restocked" | null;
+  restocked_at?: string | null;
   notes: string | null;
   created_at: string;
   updated_at: string;
+  order_deliveries?: RawDeliveryRow | RawDeliveryRow[] | null;
+  delivery?: RawDeliveryRow | null;
   order_items?: {
     id: string;
     product_id: string | null;
@@ -173,6 +230,40 @@ function mapOrderRow(row: RawOrderRow): OrderDetailRecord {
     createdAt: p.created_at,
   }));
 
+  const rawDelRel = Array.isArray(row.order_deliveries)
+    ? row.order_deliveries[0]
+    : row.order_deliveries;
+  const rawDelivery = rawDelRel ?? row.delivery ?? null;
+  const fulfillmentType: FulfillmentType =
+    row.fulfillment_type === "store_pickup" ||
+    rawDelivery?.fulfillment_type === "store_pickup"
+      ? "store_pickup"
+      : "delivery";
+
+  const delivery: OrderDeliveryRecord | null = rawDelivery
+    ? {
+        fulfillmentType,
+        deliveryStatus:
+          rawDelivery.delivery_status ??
+          (fulfillmentType === "store_pickup"
+            ? "awaiting_pickup_prep"
+            : "pending_dispatch"),
+        assignedToName: rawDelivery.assigned_to_name ?? null,
+        assignedToPhone: rawDelivery.assigned_to_phone ?? null,
+        dispatchMode: rawDelivery.dispatch_mode ?? null,
+        trackingReference: rawDelivery.tracking_reference ?? null,
+        scheduledDate: rawDelivery.scheduled_date ?? null,
+        scheduledSlot: rawDelivery.scheduled_slot ?? null,
+        dispatchedAt: rawDelivery.dispatched_at ?? null,
+        deliveredAt: rawDelivery.delivered_at ?? null,
+        failedAt: rawDelivery.failed_at ?? null,
+        failureReason: rawDelivery.failure_reason ?? null,
+        attemptCount: Number(rawDelivery.attempt_count ?? 0),
+        internalNotes: rawDelivery.internal_notes ?? null,
+        updatedAt: rawDelivery.updated_at ?? null,
+      }
+    : null;
+
   return {
     id: row.id,
     orderNumber: row.order_number,
@@ -188,6 +279,15 @@ function mapOrderRow(row: RawOrderRow): OrderDetailRecord {
     paymentMethod: row.payment_method,
     paymentStatus: row.payment_status,
     orderStatus: row.order_status,
+    fulfillmentType,
+    deliveryPricingSource:
+      row.delivery_pricing_source ??
+      (fulfillmentType === "store_pickup" ? "pickup" : "area_rate"),
+    deliveryZoneName: row.delivery_zone_name ?? null,
+    customDeliveryNote: row.custom_delivery_note ?? null,
+    inventoryState: row.inventory_state ?? "deducted",
+    restockedAt: row.restocked_at ?? null,
+    delivery,
     notes: row.notes,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -201,12 +301,25 @@ function mapOrderRow(row: RawOrderRow): OrderDetailRecord {
 const ORDER_LIST_SELECT = `
   id, order_number, user_id, customer_name, customer_phone, customer_email,
   shipping_address_snapshot, subtotal, discount_amount, delivery_fee, total_amount,
-  payment_method, payment_status, order_status, notes, created_at, updated_at,
+  payment_method, payment_status, order_status, fulfillment_type,
+  delivery_pricing_source, delivery_zone_name, custom_delivery_note,
+  inventory_state, restocked_at, notes, created_at, updated_at,
   order_items(id, product_id, product_title_snapshot, sku_snapshot, image_url_snapshot, unit_price, unit_mrp, quantity, line_total)
+`;
+
+const ADMIN_ORDER_LIST_SELECT = `
+  ${ORDER_LIST_SELECT},
+  order_deliveries(fulfillment_type, delivery_status, assigned_to_name, assigned_to_phone, dispatch_mode, tracking_reference, scheduled_date, scheduled_slot, dispatched_at, delivered_at, failed_at, failure_reason, attempt_count, internal_notes, updated_at)
 `;
 
 const ORDER_DETAIL_SELECT = `
   ${ORDER_LIST_SELECT},
+  order_status_history(id, from_status, to_status, note, actor_id, created_at),
+  payments(id, provider, provider_order_id, provider_payment_id, amount, currency, status, verified_at, created_at)
+`;
+
+const ADMIN_ORDER_DETAIL_SELECT = `
+  ${ADMIN_ORDER_LIST_SELECT},
   order_status_history(id, from_status, to_status, note, actor_id, created_at),
   payments(id, provider, provider_order_id, provider_payment_id, amount, currency, status, verified_at, created_at)
 `;
@@ -258,6 +371,8 @@ export async function getCustomerOrderByNumber(
 export async function getAdminOrders(filters?: {
   status?: string;
   paymentStatus?: string;
+  fulfillment?: string;
+  deliveryFilter?: string;
   q?: string;
 }): Promise<OrderSummaryRecord[]> {
   if (!isSupabaseConfigured()) return [];
@@ -265,9 +380,9 @@ export async function getAdminOrders(filters?: {
   const supabase = await createSupabaseServerClient();
   let query = supabase
     .from("orders")
-    .select(ORDER_LIST_SELECT)
+    .select(ADMIN_ORDER_LIST_SELECT)
     .order("created_at", { ascending: false })
-    .limit(100);
+    .limit(120);
 
   if (filters?.status && filters.status !== "all") {
     query = query.eq("order_status", filters.status);
@@ -275,11 +390,45 @@ export async function getAdminOrders(filters?: {
   if (filters?.paymentStatus && filters.paymentStatus !== "all") {
     query = query.eq("payment_status", filters.paymentStatus);
   }
+  if (
+    filters?.fulfillment === "delivery" ||
+    filters?.fulfillment === "store_pickup"
+  ) {
+    query = query.eq("fulfillment_type", filters.fulfillment);
+  }
 
   const { data, error } = await query;
   if (error || !data) return [];
 
   let orders = (data as RawOrderRow[]).map(mapOrderRow);
+
+  if (filters?.deliveryFilter === "awaiting_dispatch") {
+    orders = orders.filter(
+      (o) =>
+        o.fulfillmentType === "delivery" &&
+        ["placed", "confirmed", "processing"].includes(o.orderStatus)
+    );
+  } else if (filters?.deliveryFilter === "out_for_delivery") {
+    orders = orders.filter(
+      (o) =>
+        o.orderStatus === "out_for_delivery" ||
+        o.delivery?.deliveryStatus === "out_for_delivery"
+    );
+  } else if (filters?.deliveryFilter === "failed") {
+    orders = orders.filter(
+      (o) =>
+        o.orderStatus === "delivery_failed" ||
+        o.delivery?.deliveryStatus === "failed_attempt"
+    );
+  } else if (filters?.deliveryFilter === "pickup_awaiting") {
+    orders = orders.filter(
+      (o) =>
+        o.fulfillmentType === "store_pickup" &&
+        !["delivered", "cancelled", "returned", "refunded"].includes(
+          o.orderStatus
+        )
+    );
+  }
 
   if (filters?.q && filters.q.trim()) {
     const needle = filters.q.trim().toLowerCase();
@@ -307,7 +456,7 @@ export async function getAdminOrderById(
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("orders")
-    .select(ORDER_DETAIL_SELECT)
+    .select(ADMIN_ORDER_DETAIL_SELECT)
     .eq("id", orderId)
     .maybeSingle();
 
