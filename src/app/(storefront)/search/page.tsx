@@ -44,14 +44,15 @@ export default async function SearchPage({
     : categories;
 
   return (
-    <div className="mx-auto max-w-[1360px] space-y-5 px-3.5 py-5 sm:space-y-8 sm:px-4 sm:py-10 lg:px-6">
-      <div className="space-y-3 border-b border-line pb-4 sm:space-y-4 sm:pb-6">
-        <div className="space-y-1">
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-brand-primary sm:text-xs">
-            Catalogue Search
+    <div className="mx-auto max-w-[1360px] space-y-6 px-3.5 py-5 sm:space-y-8 sm:px-4 sm:py-9 lg:px-6">
+      <div className="space-y-4 rounded-2xl border border-line bg-surface p-5 sm:p-7">
+        <div className="space-y-1.5">
+          <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-brand-primary">
+            <span className="inline-block h-[2px] w-5 rounded-full bg-brand-accent" />
+            <span>Catalogue Search</span>
           </p>
-          <h1 className="font-display text-2xl font-bold text-ink-primary sm:text-3xl">
-            {query ? `Search results for "${query}"` : "Search Catalogue"}
+          <h1 className="font-display text-2xl font-extrabold tracking-[-0.025em] text-ink-primary sm:text-3xl">
+            {query ? `Search results for "${query}"` : "Search Appliances"}
           </h1>
         </div>
 
@@ -67,7 +68,7 @@ export default async function SearchPage({
               defaultValue={query}
               placeholder="Search by appliance name, brand, SKU, or model number..."
               aria-label="Search appliances"
-              className="pl-10"
+              className="h-11 rounded-xl pl-10"
             />
           </div>
           {activeFilters.category && (
@@ -83,21 +84,21 @@ export default async function SearchPage({
           {activeFilters.sort !== "newest" && (
             <input type="hidden" name="sort" value={activeFilters.sort} />
           )}
-          <Button type="submit" variant="primary">
+          <Button type="submit" variant="primary" className="h-11 px-5">
             Search
           </Button>
         </form>
 
         {matchingCategories.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <span className="text-xs font-semibold uppercase tracking-wide text-ink-secondary">
-              {query ? "Matching Departments:" : "Browse Departments:"}
+          <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-line pt-3.5">
+            <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-secondary">
+              {query ? "Matching Departments:" : "Departments:"}
             </span>
             {matchingCategories.map((cat) => (
               <Link
                 key={cat.id}
                 href={`/categories/${cat.slug}`}
-                className="rounded-full border border-line bg-surface px-3.5 py-1 text-xs font-semibold text-ink-primary hover:border-brand-primary hover:text-brand-primary"
+                className="rounded-full border border-line bg-canvas px-3.5 py-1 text-xs font-semibold text-ink-primary transition-colors hover:border-brand-primary hover:text-brand-primary"
               >
                 {cat.name}
               </Link>

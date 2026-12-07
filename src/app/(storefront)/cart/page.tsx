@@ -34,14 +34,15 @@ export default function CartPage() {
   } = useStorefrontState();
 
   return (
-    <div className="mx-auto max-w-[1360px] space-y-6 px-3.5 py-5 sm:space-y-8 sm:px-4 sm:py-10 lg:px-6">
+    <div className="mx-auto max-w-[1360px] space-y-6 px-3.5 py-5 sm:space-y-8 sm:px-4 sm:py-9 lg:px-6">
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4 sm:pb-5">
-        <div className="space-y-1">
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-brand-primary sm:text-xs">
-            Shopping Cart
+        <div className="space-y-1.5">
+          <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-brand-primary">
+            <span className="inline-block h-[2px] w-5 rounded-full bg-brand-accent" />
+            <span>Shopping Bag</span>
           </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-2xl font-bold text-ink-primary sm:text-3xl">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-display text-2xl font-extrabold tracking-[-0.025em] text-ink-primary sm:text-3xl">
               Your Cart ({cartCount})
             </h1>
             {customer && (
@@ -95,15 +96,18 @@ export default function CartPage() {
         <div className="grid gap-6 sm:gap-8 lg:grid-cols-12">
           <div className="space-y-3 sm:space-y-4 lg:col-span-8">
             {cartItems.map(({ product, quantity }) => (
-              <Card key={product.id} className="flex gap-3 p-3.5 sm:items-center sm:gap-4 sm:p-4">
-                <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-token-md bg-product-stage sm:h-28 sm:w-28">
+              <Card
+                key={product.id}
+                className="flex gap-3.5 rounded-2xl p-3.5 sm:items-center sm:gap-5 sm:p-5"
+              >
+                <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-product-stage ring-1 ring-inset ring-black/[0.05] sm:h-28 sm:w-28">
                   {product.imageUrl ? (
                     <Image
                       src={product.imageUrl}
                       alt={product.title}
                       fill
-                      sizes="(max-width: 640px) 80px, 112px"
-                      className="object-cover"
+                      sizes="(max-width: 640px) 96px, 112px"
+                      className="object-contain p-2"
                     />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center text-slate-400">
@@ -183,8 +187,8 @@ export default function CartPage() {
           </div>
 
           <div className="lg:col-span-4">
-            <Card className="sticky top-24 space-y-4 p-6">
-              <h2 className="font-display text-lg font-bold text-ink-primary">
+            <Card className="sticky top-24 space-y-4 overflow-hidden rounded-2xl border-t-2 border-t-brand-accent p-6">
+              <h2 className="font-display text-lg font-extrabold tracking-tight text-ink-primary">
                 Order Summary
               </h2>
               <div className="space-y-2 border-y border-line py-4 text-sm">

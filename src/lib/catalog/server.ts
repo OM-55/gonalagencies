@@ -224,6 +224,8 @@ interface RawProductRow {
   id: string;
   slug: string;
   name: string;
+  category_id?: string | null;
+  subcategory_id?: string | null;
   brand_name_snapshot: string;
   model_number: string | null;
   sku: string;
@@ -285,6 +287,8 @@ interface RawProductRow {
 }
 
 export interface PublishedProductListItem extends ProductCardData {
+  categoryId: string;
+  subcategoryId: string | null;
   brandSlug: string | null;
   subcategorySlug: string | null;
   isFeatured: boolean;
@@ -345,6 +349,8 @@ function mapProductRowToListItem(row: RawProductRow): PublishedProductListItem {
   return {
     id: row.id,
     slug: row.slug,
+    categoryId: row.category_id ?? "",
+    subcategoryId: row.subcategory_id ?? null,
     brandName: brandRel?.name || row.brand_name_snapshot || "Appliance",
     brandSlug: brandRel?.slug ?? null,
     title: row.name,
@@ -444,7 +450,7 @@ function mapProductRowToDetail(row: RawProductRow): ProductDetailData {
 }
 
 const PRODUCT_LIST_SELECT = `
-  id, slug, name, brand_name_snapshot, model_number, sku, selling_price, mrp,
+  id, slug, name, category_id, subcategory_id, brand_name_snapshot, model_number, sku, selling_price, mrp,
   short_description, delivery_info, is_featured, is_bestseller, is_new_arrival, is_clearance, created_at,
   categories(name, slug),
   subcategories(name, slug),

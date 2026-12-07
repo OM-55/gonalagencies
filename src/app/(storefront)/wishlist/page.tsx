@@ -21,14 +21,15 @@ export default function WishlistPage() {
   } = useStorefrontState();
 
   return (
-    <div className="mx-auto max-w-[1360px] space-y-8 px-4 py-8 sm:py-10 lg:px-6">
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-5">
-        <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-primary">
-            Saved Items
+    <div className="mx-auto max-w-[1360px] space-y-6 px-3.5 py-5 sm:space-y-8 sm:px-4 sm:py-9 lg:px-6">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4 sm:pb-5">
+        <div className="space-y-1.5">
+          <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-brand-primary">
+            <span className="inline-block h-[2px] w-5 rounded-full bg-brand-accent" />
+            <span>Saved Items</span>
           </p>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="font-display text-3xl font-bold text-ink-primary">
+            <h1 className="font-display text-2xl font-extrabold tracking-[-0.025em] text-ink-primary sm:text-3xl">
               Your Wishlist ({wishlistItems.length})
             </h1>
             {customer && (

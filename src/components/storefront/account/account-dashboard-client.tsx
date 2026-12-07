@@ -124,10 +124,11 @@ export function AccountDashboardClient({
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5 sm:pb-6">
         <div className="min-w-0 space-y-1.5">
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-brand-primary sm:text-xs">
-            Customer Account
+          <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-brand-primary">
+            <span className="inline-block h-[2px] w-5 rounded-full bg-brand-accent" />
+            <span>Customer Account</span>
           </p>
-          <h1 className="font-display text-2xl font-bold text-ink-primary sm:text-3xl">
+          <h1 className="font-display text-2xl font-extrabold tracking-[-0.025em] text-ink-primary sm:text-3xl">
             Welcome{account.profile.fullName ? `, ${account.profile.fullName}` : ""}
           </h1>
           <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary sm:text-sm">

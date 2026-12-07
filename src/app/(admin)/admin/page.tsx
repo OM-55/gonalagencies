@@ -8,6 +8,7 @@ import {
   Package,
   Palette,
   ShoppingBag,
+  Store,
   Tag,
 } from "lucide-react";
 import { getAdminCatalogMetrics } from "@/lib/catalog/server";
@@ -133,6 +134,14 @@ export default function AdminOverviewPage() {
             href: "/admin/brands",
             cta: "Manage Brands",
             icon: Tag,
+          },
+          {
+            title: "Branding & Homepage",
+            description:
+              "Build curated cross-category collections, upload banners, reorder sections, preview desktop/mobile, and publish live.",
+            href: "/admin/homepage",
+            cta: "Open Homepage Builder",
+            icon: Store,
           },
           {
             title: "Theme Studio",

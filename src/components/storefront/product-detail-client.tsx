@@ -3,16 +3,22 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
+  ArrowUpRight,
+  Banknote,
   ChevronLeft,
   ChevronRight,
+  Expand,
   Heart,
   ImageIcon,
   Scale,
   ShieldCheck,
   ShoppingCart,
+  Store,
   Truck,
   Wrench,
+  Zap,
 } from "lucide-react";
 import type {
   ProductDetailData,
@@ -23,7 +29,7 @@ import { ProductCard } from "./product-card";
 import { useStorefrontState } from "./storefront-state-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { getStockStatus } from "@/lib/catalog/stock";
 import { calculateDiscountPercent, cn, formatINR } from "@/lib/utils";
 
@@ -53,7 +59,9 @@ function detailToCardData(product: ProductDetailData): ProductCardData {
       .filter((s) => s.isHighlight)
       .slice(0, 3)
       .map((s) => `${s.specKey}: ${s.specValue}`),
-    highlights: product.shortDescription ? [product.shortDescription] : undefined,
+    highlights: product.shortDescription
+      ? [product.shortDescription]
+      : undefined,
     offerPrice: product.sellingPrice,
     mrp: product.mrp,
     inStock: product.inStock,
@@ -74,6 +82,7 @@ export function ProductDetailClient({
   product: ProductDetailData;
   similarProducts: readonly PublishedProductListItem[];
 }) {
+  const router = useRouter();
   const {
     addToCart,
     toggleWishlist,
@@ -84,6 +93,7 @@ export function ProductDetailClient({
   } = useStorefrontState();
 
   const [activeIndex, setActiveIndex] = React.useState(0);
+  const [lightboxOpen, setLightboxOpen] = React.useState(false);
   const touchStartXRef = React.useRef<number | null>(null);
   const cardPayload = React.useMemo(() => detailToCardData(product), [product]);
 
@@ -116,6 +126,12 @@ export function ProductDetailClient({
     }
   };
 
+  const handleBuyNow = () => {
+    if (!stockStatus.canAddToCart) return;
+    addToCart(cardPayload);
+    router.push("/checkout");
+  };
+
   const saved = isWishlisted(product.id);
   const comparing = isComparing(product.id);
   const stockStatus = getStockStatus({
@@ -146,6 +162,12 @@ export function ProductDetailClient({
       ? product.mrp - product.sellingPrice
       : 0;
 
+  // Highlight specifications surfaced as architectural metric tiles
+  const highlightSpecs = React.useMemo(() => {
+    const flagged = product.specifications.filter((s) => s.isHighlight);
+    return (flagged.length > 0 ? flagged : product.specifications).slice(0, 4);
+  }, [product.specifications]);
+
   // Group specifications cleanly by specGroup
   const groupedSpecs = React.useMemo(() => {
     const groups = new Map<string, ProductDetailData["specifications"]>();
@@ -161,20 +183,20 @@ export function ProductDetailClient({
 
   return (
     <>
-      <div className="mx-auto max-w-[1360px] space-y-8 px-3.5 py-4 pb-20 sm:space-y-12 sm:px-4 sm:py-10 sm:pb-10 lg:px-6">
-        {/* Breadcrumb */}
+      <div className="mx-auto max-w-[1360px] space-y-10 px-3.5 py-4 pb-28 sm:space-y-14 sm:px-4 sm:py-8 sm:pb-12 lg:px-6">
+        {/* Editorial Breadcrumb */}
         <nav
           aria-label="Breadcrumb"
-          className="flex items-center gap-1 overflow-x-auto whitespace-nowrap text-xs text-ink-secondary no-scrollbar"
+          className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap border-b border-line/70 pb-3 text-xs text-ink-secondary no-scrollbar"
         >
           <Link href="/" className="shrink-0 hover:text-brand-primary">
             Home
           </Link>
-          <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />
           <Link href="/products" className="shrink-0 hover:text-brand-primary">
             Appliances
           </Link>
-          <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />
           <Link
             href={`/categories/${product.categorySlug}`}
             className="shrink-0 hover:text-brand-primary"
@@ -183,7 +205,7 @@ export function ProductDetailClient({
           </Link>
           {product.subcategoryName && product.subcategorySlug && (
             <>
-              <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />
               <Link
                 href={`/categories/${product.categorySlug}?sub=${encodeURIComponent(product.subcategorySlug)}`}
                 className="shrink-0 hover:text-brand-primary"
@@ -192,53 +214,89 @@ export function ProductDetailClient({
               </Link>
             </>
           )}
-          <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />
           <span className="truncate font-semibold text-ink-primary">
             {product.name}
           </span>
         </nav>
 
-        {/* Main Split: Gallery Left | Purchase & Info Right */}
-        <div className="grid gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-12">
-          {/* Touch-Swipeable Image Gallery */}
-          <div className="min-w-0 space-y-3 lg:col-span-6">
+        {/* Main Split: Architectural Studio Gallery Left | Editorial Purchase Suite Right */}
+        <div className="grid gap-7 sm:gap-10 lg:grid-cols-12 lg:items-start lg:gap-12">
+          {/* Touch-Swipeable Studio Gallery (Sticky on Desktop) */}
+          <div className="min-w-0 space-y-3 lg:sticky lg:top-28 lg:col-span-6">
             <div
               onTouchStart={handleGalleryTouchStart}
               onTouchEnd={handleGalleryTouchEnd}
-              className="relative aspect-square w-full touch-pan-y overflow-hidden rounded-token-lg border border-line bg-product-stage sm:aspect-[4/3]"
+              className="group relative aspect-square w-full touch-pan-y overflow-hidden rounded-2xl border border-line/90 bg-product-stage ring-1 ring-inset ring-black/[0.04] sm:aspect-[4/3]"
             >
-              {discountPercent > 0 && (
-                <Badge
-                  variant="success"
-                  className="absolute top-3 left-3 z-10 px-2.5 py-1 text-xs"
-                >
-                  {discountPercent}% OFF
-                </Badge>
-              )}
+              {/* Subtle Studio Overhead Illumination */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_20%,rgba(255,255,255,0.6),transparent_72%)]"
+              />
 
-              {product.images.length > 1 && (
-                <span className="price-numeric absolute top-3 right-3 z-10 rounded-full bg-slate-900/75 px-2.5 py-1 text-[11px] font-semibold text-white">
-                  {activeIndex + 1} / {product.images.length}
+              {discountPercent > 0 && (
+                <span className="price-numeric absolute top-3.5 left-3.5 z-10 rounded-md bg-status-success px-2.5 py-1 text-xs font-bold tracking-tight text-white shadow-xs">
+                  −{discountPercent}% OFF
                 </span>
               )}
 
+              <div className="absolute top-3.5 right-3.5 z-10 flex items-center gap-1.5">
+                {product.images.length > 1 && (
+                  <span className="price-numeric rounded-full bg-slate-950/75 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-xs">
+                    {activeIndex + 1} / {product.images.length}
+                  </span>
+                )}
+                {activeImage && (
+                  <button
+                    type="button"
+                    onClick={() => setLightboxOpen(true)}
+                    aria-label="Inspect full-size appliance image"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-line/80 bg-surface/90 text-ink-primary shadow-xs backdrop-blur-xs transition-colors hover:border-brand-primary hover:text-brand-primary"
+                  >
+                    <Expand className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
               {activeImage ? (
-                <Image
-                  src={activeImage.url}
-                  alt={activeImage.altText}
-                  fill
-                  priority
-                  sizes="(max-width: 1024px) 100vw, 48vw"
-                  className="object-contain p-4"
-                />
+                <button
+                  type="button"
+                  onClick={() => setLightboxOpen(true)}
+                  aria-label="Open full-screen photo gallery"
+                  className="relative block h-full w-full cursor-zoom-in"
+                >
+                  <Image
+                    src={activeImage.url}
+                    alt={activeImage.altText}
+                    fill
+                    priority
+                    sizes="(max-width: 1024px) 100vw, 48vw"
+                    className="object-contain p-5 transition-transform duration-500 ease-out group-hover:scale-[1.02] sm:p-7"
+                  />
+                </button>
               ) : (
-                <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-subtle via-product-stage to-brand-primary/[0.06] px-4 text-center">
-                  <span className="inline-flex h-16 w-16 items-center justify-center rounded-2xl border border-brand-primary/15 bg-surface/90 text-brand-primary shadow-xs">
+                <div className="relative flex h-full w-full flex-col items-center justify-center gap-3 px-6 text-center">
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 opacity-[0.14]"
+                    style={{
+                      backgroundImage:
+                        "radial-gradient(currentColor 1px, transparent 1px)",
+                      backgroundSize: "16px 16px",
+                    }}
+                  />
+                  <span className="relative inline-flex h-16 w-16 items-center justify-center rounded-2xl border border-line bg-surface text-brand-primary shadow-xs">
                     <ImageIcon className="h-8 w-8" aria-hidden="true" />
                   </span>
-                  <span className="text-xs font-semibold text-ink-secondary">
-                    {product.brandName} · {product.categoryName}
-                  </span>
+                  <div className="relative space-y-0.5">
+                    <p className="text-xs font-bold uppercase tracking-[0.16em] text-ink-primary">
+                      {product.brandName}
+                    </p>
+                    <p className="text-xs text-ink-secondary">
+                      {product.categoryName} · Showroom Photography Pending
+                    </p>
+                  </div>
                 </div>
               )}
 
@@ -248,7 +306,7 @@ export function ProductDetailClient({
                     type="button"
                     aria-label="Previous image"
                     onClick={goPrevImage}
-                    className="absolute top-1/2 left-2.5 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-surface/90 text-ink-primary shadow-sm active:scale-95 hover:bg-surface sm:left-3"
+                    className="absolute top-1/2 left-2.5 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-surface/92 text-ink-primary shadow-sm backdrop-blur-xs transition-transform active:scale-95 hover:bg-surface sm:left-3.5"
                   >
                     <ChevronLeft className="h-5 w-5" />
                   </button>
@@ -256,7 +314,7 @@ export function ProductDetailClient({
                     type="button"
                     aria-label="Next image"
                     onClick={goNextImage}
-                    className="absolute top-1/2 right-2.5 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-surface/90 text-ink-primary shadow-sm active:scale-95 hover:bg-surface sm:right-3"
+                    className="absolute top-1/2 right-2.5 z-10 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-surface/92 text-ink-primary shadow-sm backdrop-blur-xs transition-transform active:scale-95 hover:bg-surface sm:right-3.5"
                   >
                     <ChevronRight className="h-5 w-5" />
                   </button>
@@ -264,342 +322,532 @@ export function ProductDetailClient({
               )}
             </div>
 
+            {/* Mobile Dot Indicators + Thumbnail Rail */}
             {product.images.length > 1 && (
-              <div className="flex gap-2 overflow-x-auto overscroll-x-contain pb-1 no-scrollbar sm:gap-2.5">
-                {product.images.map((img, idx) => (
-                  <button
-                    key={img.id}
-                    type="button"
-                    onClick={() => setActiveIndex(idx)}
-                    aria-label={`View image ${idx + 1}`}
-                    className={cn(
-                      "relative h-16 w-20 shrink-0 overflow-hidden rounded-token-md border bg-product-stage transition-all sm:h-20 sm:w-24",
-                      idx === activeIndex
-                        ? "border-brand-primary ring-2 ring-brand-primary/30"
-                        : "border-line opacity-80 hover:opacity-100"
-                    )}
-                  >
-                    <Image
-                      src={img.url}
-                      alt={img.altText}
-                      fill
-                      sizes="96px"
-                      className="object-cover"
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-center gap-1.5 sm:hidden">
+                  {product.images.map((img, idx) => (
+                    <button
+                      key={img.id}
+                      type="button"
+                      aria-label={`Jump to image ${idx + 1}`}
+                      onClick={() => setActiveIndex(idx)}
+                      className={cn(
+                        "h-1.5 rounded-full transition-all",
+                        idx === activeIndex
+                          ? "w-5 bg-brand-primary"
+                          : "w-1.5 bg-line"
+                      )}
                     />
-                  </button>
-                ))}
+                  ))}
+                </div>
+
+                <div className="flex gap-2 overflow-x-auto overscroll-x-contain pb-1 no-scrollbar sm:gap-2.5">
+                  {product.images.map((img, idx) => (
+                    <button
+                      key={img.id}
+                      type="button"
+                      onClick={() => setActiveIndex(idx)}
+                      aria-label={`View image ${idx + 1}`}
+                      className={cn(
+                        "relative h-16 w-20 shrink-0 overflow-hidden rounded-xl border bg-product-stage transition-all sm:h-20 sm:w-24",
+                        idx === activeIndex
+                          ? "border-brand-primary ring-2 ring-brand-primary/25"
+                          : "border-line opacity-75 hover:opacity-100"
+                      )}
+                    >
+                      <Image
+                        src={img.url}
+                        alt={img.altText}
+                        fill
+                        sizes="96px"
+                        className="object-contain p-1.5"
+                      />
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
           </div>
 
-        {/* Product Summary & Actions */}
-        <div className="space-y-6 lg:col-span-6">
-          <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-[0.14em] text-brand-primary">
-                {product.brandName}
-              </span>
-              {product.isBestseller && (
-                <Badge variant="primary">Bestseller</Badge>
-              )}
-              {product.isNewArrival && (
-                <Badge variant="info">New Arrival</Badge>
-              )}
-              {product.isClearance && (
-                <Badge variant="warning">Clearance</Badge>
-              )}
-            </div>
+          {/* Product Summary & Architectural Purchase Suite */}
+          <div className="space-y-6 lg:col-span-6">
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-brand-primary">
+                  <span
+                    className="inline-block h-[2px] w-5 rounded-full bg-brand-accent"
+                    aria-hidden="true"
+                  />
+                  <span>{product.brandName}</span>
+                </span>
+                <span className="text-line" aria-hidden="true">
+                  /
+                </span>
+                <Link
+                  href={`/categories/${product.categorySlug}`}
+                  className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-secondary hover:text-brand-primary"
+                >
+                  {product.categoryName}
+                </Link>
+                {product.isBestseller && (
+                  <Badge variant="primary">Bestseller</Badge>
+                )}
+                {product.isNewArrival && (
+                  <Badge variant="info">New Arrival</Badge>
+                )}
+                {product.isClearance && (
+                  <Badge variant="warning">Clearance</Badge>
+                )}
+              </div>
 
-            <h1 className="font-display text-2xl font-bold leading-tight text-ink-primary sm:text-3xl lg:text-4xl">
-              {product.name}
-            </h1>
+              <h1 className="font-display text-2xl font-extrabold leading-[1.15] tracking-[-0.025em] text-ink-primary sm:text-3xl lg:text-[36px]">
+                {product.name}
+              </h1>
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-secondary">
-              {product.modelNumber && (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-secondary">
+                {product.modelNumber && (
+                  <span>
+                    Model{" "}
+                    <strong className="font-mono font-semibold text-ink-primary">
+                      {product.modelNumber}
+                    </strong>
+                  </span>
+                )}
                 <span>
-                  Model:{" "}
-                  <strong className="font-mono text-ink-primary">
-                    {product.modelNumber}
+                  SKU{" "}
+                  <strong className="font-mono font-semibold text-ink-primary">
+                    {product.sku}
                   </strong>
                 </span>
-              )}
-              <span>
-                SKU:{" "}
-                <strong className="font-mono text-ink-primary">
-                  {product.sku}
-                </strong>
-              </span>
-            </div>
-          </div>
-
-          {product.shortDescription && (
-            <p className="text-base leading-relaxed text-ink-secondary">
-              {product.shortDescription}
-            </p>
-          )}
-
-          {/* Pricing & Availability Box */}
-          <Card className="space-y-3 p-5">
-            <div className="flex flex-wrap items-baseline gap-3">
-              <span className="price-numeric font-display text-3xl font-bold text-ink-primary">
-                {formatINR(product.sellingPrice)}
-              </span>
-              {product.mrp > product.sellingPrice && (
-                <>
-                  <span className="price-numeric text-base text-ink-secondary line-through">
-                    MRP {formatINR(product.mrp)}
-                  </span>
-                  <Badge variant="success">{discountPercent}% OFF</Badge>
-                </>
-              )}
+              </div>
             </div>
 
-            {savingsAmount > 0 && (
-              <p className="price-numeric text-sm font-semibold text-status-success">
-                You save {formatINR(savingsAmount)} on this appliance
+            {product.shortDescription && (
+              <p className="text-sm leading-relaxed text-ink-secondary sm:text-base">
+                {product.shortDescription}
               </p>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-sm">
-              <span
-                className={cn(
-                  "inline-flex items-center gap-2 font-semibold",
-                  stockToneText
-                )}
-              >
-                <span
-                  className={cn("h-2 w-2 rounded-full", stockToneDot)}
-                  aria-hidden="true"
-                />
-                {stockStatus.label}
-              </span>
-              <span className="text-xs text-ink-secondary">
-                Inclusive of applicable taxes
-              </span>
-            </div>
-          </Card>
+            {/* Signature Pricing & Offers Ledger */}
+            <div className="overflow-hidden rounded-2xl border border-line bg-surface">
+              <div className="border-t-2 border-t-brand-accent p-5 sm:p-6">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <span className="price-numeric font-display text-3xl font-extrabold tracking-tight text-ink-primary sm:text-4xl">
+                      {formatINR(product.sellingPrice)}
+                    </span>
+                    {product.mrp > product.sellingPrice && (
+                      <span className="price-numeric text-base text-ink-secondary line-through">
+                        MRP {formatINR(product.mrp)}
+                      </span>
+                    )}
+                  </div>
+                  {discountPercent > 0 && (
+                    <span className="price-numeric rounded-full bg-status-success/12 px-3 py-1 text-xs font-bold text-status-success">
+                      Save {formatINR(savingsAmount)} ({discountPercent}% off)
+                    </span>
+                  )}
+                </div>
 
-          {/* Primary Actions: Structured mobile stack + balanced desktop row */}
-          <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:gap-3">
-            <Button
-              size="lg"
-              variant="accent"
-              disabled={!stockStatus.canAddToCart}
-              onClick={() => addToCart(cardPayload)}
-              className="col-span-2 w-full sm:flex-1 sm:min-w-[200px]"
-            >
-              <ShoppingCart className="h-5 w-5" aria-hidden="true" />
-              <span>{stockStatus.ctaLabel}</span>
-            </Button>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-line pt-3.5 text-sm">
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-2 font-semibold",
+                      stockToneText
+                    )}
+                  >
+                    <span
+                      className={cn("h-2 w-2 rounded-full", stockToneDot)}
+                      aria-hidden="true"
+                    />
+                    {stockStatus.label}
+                  </span>
+                  <span className="text-xs text-ink-secondary">
+                    Inclusive of all taxes · Showroom invoice
+                  </span>
+                </div>
+              </div>
 
-            <Button
-              size="lg"
-              variant="outline"
-              onClick={() => toggleWishlist(cardPayload)}
-              aria-pressed={saved}
-              className="w-full sm:w-auto"
-            >
-              <Heart
-                className={cn(
-                  "h-5 w-5",
-                  saved && "fill-brand-accent text-brand-accent"
-                )}
-                aria-hidden="true"
-              />
-              <span>{saved ? "Saved" : "Wishlist"}</span>
-            </Button>
-
-            <Button
-              size="lg"
-              variant={comparing ? "primary" : "outline"}
-              onClick={() => toggleCompare(cardPayload)}
-              aria-pressed={comparing}
-              className="w-full sm:w-auto"
-            >
-              <Scale className="h-5 w-5" aria-hidden="true" />
-              <span>{comparing ? "In Compare" : "Compare"}</span>
-            </Button>
-          </div>
-
-          {/* Verified Warranty, Delivery & Installation Info */}
-          {(product.warrantySummary ||
-            product.deliveryInfo ||
-            product.installationInfo) && (
-            <div className="divide-y divide-line rounded-token-lg border border-line bg-surface">
-              {product.warrantySummary && (
-                <div className="flex items-start gap-3 p-4">
+              {/* Compact Showroom Assurance Strip */}
+              <div className="grid grid-cols-3 divide-x divide-line border-t border-line bg-subtle/50 text-center">
+                <div className="flex flex-col items-center gap-1 px-2 py-2.5">
+                  <Banknote
+                    className="h-4 w-4 text-brand-primary"
+                    aria-hidden="true"
+                  />
+                  <span className="text-[11px] font-semibold text-ink-primary">
+                    Cash on Delivery
+                  </span>
+                </div>
+                <div className="flex flex-col items-center gap-1 px-2 py-2.5">
                   <ShieldCheck
-                    className="mt-0.5 h-5 w-5 shrink-0 text-brand-primary"
+                    className="h-4 w-4 text-brand-primary"
                     aria-hidden="true"
                   />
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-ink-primary">
-                      Warranty
-                    </p>
-                    <p className="mt-0.5 text-sm text-ink-secondary">
-                      {product.warrantySummary}
-                    </p>
-                  </div>
+                  <span className="text-[11px] font-semibold text-ink-primary">
+                    Brand Warranty
+                  </span>
                 </div>
-              )}
-
-              {product.deliveryInfo && (
-                <div className="flex items-start gap-3 p-4">
-                  <Truck
-                    className="mt-0.5 h-5 w-5 shrink-0 text-brand-primary"
+                <div className="flex flex-col items-center gap-1 px-2 py-2.5">
+                  <Store
+                    className="h-4 w-4 text-brand-primary"
                     aria-hidden="true"
                   />
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-ink-primary">
-                      Delivery Information
-                    </p>
-                    <p className="mt-0.5 text-sm text-ink-secondary">
-                      {product.deliveryInfo}
-                    </p>
-                  </div>
+                  <span className="text-[11px] font-semibold text-ink-primary">
+                    Local Showroom
+                  </span>
                 </div>
-              )}
-
-              {product.installationInfo && (
-                <div className="flex items-start gap-3 p-4">
-                  <Wrench
-                    className="mt-0.5 h-5 w-5 shrink-0 text-brand-primary"
-                    aria-hidden="true"
-                  />
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-ink-primary">
-                      Installation &amp; Setup
-                    </p>
-                    <p className="mt-0.5 text-sm text-ink-secondary">
-                      {product.installationInfo}
-                    </p>
-                  </div>
-                </div>
-              )}
+              </div>
             </div>
-          )}
-        </div>
-      </div>
 
-      {/* Product Description & Grouped Technical Specifications */}
-      <div className="grid gap-8 lg:grid-cols-12">
-        {product.description && (
-          <Card className="space-y-3 p-6 lg:col-span-5">
-            <h2 className="font-display text-xl font-bold text-ink-primary">
-              Product Overview
-            </h2>
-            <p className="whitespace-pre-line text-sm leading-relaxed text-ink-secondary sm:text-base">
-              {product.description}
-            </p>
-          </Card>
-        )}
+            {/* Primary Purchase Actions: Buy Now + Add to Cart */}
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <Button
+                  size="lg"
+                  variant="accent"
+                  disabled={!stockStatus.canAddToCart}
+                  onClick={handleBuyNow}
+                  className="h-12 w-full text-sm font-bold"
+                >
+                  <Zap className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    {stockStatus.canAddToCart ? "Buy Now" : "Currently Unavailable"}
+                  </span>
+                </Button>
 
-        <Card
-          className={cn(
-            "space-y-5 p-6",
-            product.description ? "lg:col-span-7" : "lg:col-span-12"
-          )}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-xl font-bold text-ink-primary">
-              Technical Specifications
-            </h2>
-            <Button asChild size="sm" variant="outline">
-              <Link href={`/compare?ids=${encodeURIComponent(product.id)}`}>
-                <Scale className="h-4 w-4" aria-hidden="true" />
-                <span>Compare with another model</span>
-              </Link>
-            </Button>
+                <Button
+                  size="lg"
+                  variant="primary"
+                  disabled={!stockStatus.canAddToCart}
+                  onClick={() => addToCart(cardPayload)}
+                  className="h-12 w-full text-sm font-bold"
+                >
+                  <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+                  <span>{stockStatus.ctaLabel}</span>
+                </Button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <Button
+                  size="default"
+                  variant="outline"
+                  onClick={() => toggleWishlist(cardPayload)}
+                  aria-pressed={saved}
+                  className="w-full"
+                >
+                  <Heart
+                    className={cn(
+                      "h-4 w-4",
+                      saved && "fill-brand-accent text-brand-accent"
+                    )}
+                    aria-hidden="true"
+                  />
+                  <span>{saved ? "Saved in Wishlist" : "Save to Wishlist"}</span>
+                </Button>
+
+                <Button
+                  size="default"
+                  variant={comparing ? "primary" : "outline"}
+                  onClick={() => toggleCompare(cardPayload)}
+                  aria-pressed={comparing}
+                  className="w-full"
+                >
+                  <Scale className="h-4 w-4" aria-hidden="true" />
+                  <span>{comparing ? "Added to Compare" : "Compare Model"}</span>
+                </Button>
+              </div>
+            </div>
+
+            {/* Verified Warranty, Delivery & Installation Info */}
+            {(product.warrantySummary ||
+              product.deliveryInfo ||
+              product.installationInfo) && (
+              <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+                {product.warrantySummary && (
+                  <div className="flex items-start gap-3.5 p-4">
+                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-subtle text-brand-primary">
+                      <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-primary">
+                        Warranty Coverage
+                      </p>
+                      <p className="mt-0.5 text-sm text-ink-secondary">
+                        {product.warrantySummary}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {product.deliveryInfo && (
+                  <div className="flex items-start gap-3.5 p-4">
+                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-subtle text-brand-primary">
+                      <Truck className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-primary">
+                        Delivery &amp; Dispatch
+                      </p>
+                      <p className="mt-0.5 text-sm text-ink-secondary">
+                        {product.deliveryInfo}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {product.installationInfo && (
+                  <div className="flex items-start gap-3.5 p-4">
+                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-subtle text-brand-primary">
+                      <Wrench className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-primary">
+                        Installation &amp; Setup
+                      </p>
+                      <p className="mt-0.5 text-sm text-ink-secondary">
+                        {product.installationInfo}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
+        </div>
 
-          {groupedSpecs.length === 0 ? (
-            <p className="text-sm text-ink-secondary">
-              Detailed specifications for this model are available at the
-              showroom.{" "}
-              <Link
-                href="/support"
-                className="font-semibold text-brand-primary hover:underline"
-              >
-                Contact store support
-              </Link>
-              .
+        {/* Architectural Key Specification Metric Tiles */}
+        {highlightSpecs.length > 0 && (
+          <section aria-label="Key highlights" className="space-y-3">
+            <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-brand-primary">
+              <span className="inline-block h-[2px] w-5 rounded-full bg-brand-accent" />
+              <span>At a Glance</span>
             </p>
-          ) : (
-            <div className="space-y-6">
-              {groupedSpecs.map(([groupName, rows]) => (
-                <div key={groupName} className="space-y-2">
-                  <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-brand-primary">
-                    {groupName}
-                  </h3>
-                  <dl className="divide-y divide-line overflow-hidden rounded-token-md border border-line">
-                    {rows.map((row) => (
-                      <div
-                        key={row.id}
-                        className="grid grid-cols-1 gap-1 bg-canvas px-4 py-3 text-sm sm:grid-cols-12 sm:gap-4"
-                      >
-                        <dt className="font-medium text-ink-secondary sm:col-span-5">
-                          {row.specKey}
-                        </dt>
-                        <dd className="font-semibold text-ink-primary sm:col-span-7">
-                          {row.specValue}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {highlightSpecs.map((spec) => (
+                <div
+                  key={spec.id}
+                  className="rounded-xl border border-line bg-surface p-4"
+                >
+                  <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-ink-secondary">
+                    {spec.specKey}
+                  </p>
+                  <p className="mt-1.5 font-display text-base font-bold text-ink-primary sm:text-lg">
+                    {spec.specValue}
+                  </p>
                 </div>
               ))}
             </div>
+          </section>
+        )}
+
+        {/* Editorial Product Overview & Grouped Technical Specifications */}
+        <div className="grid gap-6 lg:grid-cols-12 lg:gap-8">
+          {product.description && (
+            <div className="space-y-4 rounded-2xl border border-line bg-surface p-5 sm:p-7 lg:col-span-5">
+              <div className="space-y-1">
+                <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-brand-primary">
+                  <span className="inline-block h-[2px] w-5 rounded-full bg-brand-accent" />
+                  <span>Overview</span>
+                </p>
+                <h2 className="font-display text-xl font-extrabold tracking-tight text-ink-primary sm:text-2xl">
+                  About This Appliance
+                </h2>
+              </div>
+              <p className="whitespace-pre-line text-sm leading-relaxed text-ink-secondary sm:text-base">
+                {product.description}
+              </p>
+            </div>
           )}
-        </Card>
+
+          <div
+            className={cn(
+              "space-y-5 rounded-2xl border border-line bg-surface p-5 sm:p-7",
+              product.description ? "lg:col-span-7" : "lg:col-span-12"
+            )}
+          >
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="space-y-1">
+                <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-brand-primary">
+                  <span className="inline-block h-[2px] w-5 rounded-full bg-brand-accent" />
+                  <span>Engineering &amp; Specs</span>
+                </p>
+                <h2 className="font-display text-xl font-extrabold tracking-tight text-ink-primary sm:text-2xl">
+                  Technical Specifications
+                </h2>
+              </div>
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/compare?ids=${encodeURIComponent(product.id)}`}>
+                  <Scale className="h-4 w-4" aria-hidden="true" />
+                  <span>Compare model</span>
+                </Link>
+              </Button>
+            </div>
+
+            {groupedSpecs.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-line bg-canvas/50 p-4 text-sm text-ink-secondary">
+                Detailed specifications for this model are available at our
+                showroom.{" "}
+                <Link
+                  href="/support"
+                  className="font-semibold text-brand-primary hover:underline"
+                >
+                  Contact store support
+                </Link>
+                .
+              </p>
+            ) : (
+              <div className="space-y-6">
+                {groupedSpecs.map(([groupName, rows]) => (
+                  <div key={groupName} className="space-y-2.5">
+                    <h3 className="text-[11px] font-bold uppercase tracking-[0.16em] text-brand-primary">
+                      {groupName}
+                    </h3>
+                    <dl className="divide-y divide-line overflow-hidden rounded-xl border border-line">
+                      {rows.map((row) => (
+                        <div
+                          key={row.id}
+                          className="grid grid-cols-1 gap-1 px-4 py-3 text-sm odd:bg-canvas/70 even:bg-surface sm:grid-cols-12 sm:gap-4"
+                        >
+                          <dt className="font-medium text-ink-secondary sm:col-span-5">
+                            {row.specKey}
+                          </dt>
+                          <dd className="font-semibold text-ink-primary sm:col-span-7">
+                            {row.specValue}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Similar Products Shelf */}
+        {similarProducts.length > 0 && (
+          <section aria-labelledby="similar-heading" className="space-y-6 border-t border-line pt-10">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div className="space-y-1">
+                <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-brand-primary">
+                  <span className="inline-block h-[2px] w-5 rounded-full bg-brand-accent" />
+                  <span>More in {product.categoryName}</span>
+                </p>
+                <h2
+                  id="similar-heading"
+                  className="font-display text-2xl font-extrabold tracking-tight text-ink-primary sm:text-3xl"
+                >
+                  Similar Appliances
+                </h2>
+              </div>
+              <Link
+                href={`/categories/${product.categorySlug}`}
+                className="inline-flex items-center gap-1.5 self-start rounded-full border border-line bg-surface px-4 py-2 text-xs font-bold text-ink-primary transition-colors hover:border-brand-primary hover:text-brand-primary sm:self-end"
+              >
+                <span>View All {product.categoryName}</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+              {similarProducts.map((item) => (
+                <ProductCard
+                  key={item.id}
+                  product={item}
+                  layout="grid"
+                  wishlisted={isWishlisted(item.id)}
+                  comparing={isComparing(item.id)}
+                  onToggleWishlist={toggleWishlist}
+                  onToggleCompare={toggleCompare}
+                  onQuickView={openQuickView}
+                  onAddToCart={addToCart}
+                />
+              ))}
+            </div>
+          </section>
+        )}
       </div>
 
-      {/* Similar Products Shelf */}
-      {similarProducts.length > 0 && (
-        <section aria-labelledby="similar-heading" className="space-y-5">
-          <div className="flex items-end justify-between gap-3">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-primary">
-                More in {product.categoryName}
-              </p>
-              <h2
-                id="similar-heading"
-                className="font-display text-2xl font-bold text-ink-primary"
-              >
-                Similar Appliances
-              </h2>
-            </div>
-            <Link
-              href={`/categories/${product.categorySlug}`}
-              className="text-sm font-semibold text-brand-primary hover:underline"
-            >
-              View All →
-            </Link>
-          </div>
+      {/* Fullscreen Image Lightbox Dialog */}
+      <Dialog open={lightboxOpen} onOpenChange={setLightboxOpen}>
+        <DialogContent
+          title={product.name}
+          description={
+            product.images.length > 1
+              ? `Image ${activeIndex + 1} of ${product.images.length} · ${product.brandName}`
+              : `${product.brandName} · ${product.categoryName}`
+          }
+          className="w-[min(96vw,960px)]"
+        >
+          {activeImage && (
+            <div className="space-y-4">
+              <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-line bg-product-stage">
+                <Image
+                  src={activeImage.url}
+                  alt={activeImage.altText}
+                  fill
+                  sizes="92vw"
+                  className="object-contain p-4"
+                />
+                {product.images.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      aria-label="Previous gallery image"
+                      onClick={goPrevImage}
+                      className="absolute top-1/2 left-3 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-surface/95 text-ink-primary shadow-sm hover:bg-surface"
+                    >
+                      <ChevronLeft className="h-5 w-5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Next gallery image"
+                      onClick={goNextImage}
+                      className="absolute top-1/2 right-3 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-surface/95 text-ink-primary shadow-sm hover:bg-surface"
+                    >
+                      <ChevronRight className="h-5 w-5" />
+                    </button>
+                  </>
+                )}
+              </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            {similarProducts.map((item) => (
-              <ProductCard
-                key={item.id}
-                product={item}
-                layout="grid"
-                wishlisted={isWishlisted(item.id)}
-                comparing={isComparing(item.id)}
-                onToggleWishlist={toggleWishlist}
-                onToggleCompare={toggleCompare}
-                onQuickView={openQuickView}
-                onAddToCart={addToCart}
-              />
-            ))}
-          </div>
-        </section>
-      )}
-    </div>
+              {product.images.length > 1 && (
+                <div className="flex justify-center gap-2 overflow-x-auto pb-1">
+                  {product.images.map((img, idx) => (
+                    <button
+                      key={img.id}
+                      type="button"
+                      onClick={() => setActiveIndex(idx)}
+                      className={cn(
+                        "relative h-14 w-16 shrink-0 overflow-hidden rounded-lg border bg-product-stage",
+                        idx === activeIndex
+                          ? "border-brand-primary ring-2 ring-brand-primary/30"
+                          : "border-line opacity-70 hover:opacity-100"
+                      )}
+                    >
+                      <Image
+                        src={img.url}
+                        alt={img.altText}
+                        fill
+                        sizes="64px"
+                        className="object-contain p-1"
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Sticky Mobile Buy Bar — sits cleanly above MobileBottomNav */}
-      <div className="fixed inset-x-0 bottom-16 z-30 border-t border-line bg-surface px-3.5 py-2.5 shadow-[0_-4px_14px_rgba(15,23,42,0.08)] md:hidden">
-        <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
+      <div className="fixed inset-x-0 bottom-16 z-30 border-t border-line bg-surface/96 px-3.5 py-2.5 shadow-[0_-6px_18px_rgba(15,23,42,0.08)] backdrop-blur-md md:hidden">
+        <div className="mx-auto flex max-w-lg items-center justify-between gap-2.5">
           <div className="min-w-0">
-            <p className="price-numeric truncate font-display text-lg font-bold leading-tight text-ink-primary">
+            <p className="price-numeric truncate font-display text-base font-extrabold leading-tight text-ink-primary">
               {formatINR(product.sellingPrice)}
             </p>
             <p
@@ -611,16 +859,28 @@ export function ProductDetailClient({
               {stockStatus.label}
             </p>
           </div>
-          <Button
-            size="default"
-            variant="accent"
-            disabled={!stockStatus.canAddToCart}
-            onClick={() => addToCart(cardPayload)}
-            className="shrink-0 px-5"
-          >
-            <ShoppingCart className="h-4 w-4" aria-hidden="true" />
-            <span>{stockStatus.ctaLabel}</span>
-          </Button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Button
+              size="default"
+              variant="outline"
+              disabled={!stockStatus.canAddToCart}
+              onClick={() => addToCart(cardPayload)}
+              aria-label="Add to Cart"
+              className="h-10 px-3"
+            >
+              <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+            </Button>
+            <Button
+              size="default"
+              variant="accent"
+              disabled={!stockStatus.canAddToCart}
+              onClick={handleBuyNow}
+              className="h-10 px-4 text-xs font-bold"
+            >
+              <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{stockStatus.canAddToCart ? "Buy Now" : "Unavailable"}</span>
+            </Button>
+          </div>
         </div>
       </div>
     </>

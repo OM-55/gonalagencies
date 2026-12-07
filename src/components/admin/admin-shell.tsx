@@ -40,8 +40,8 @@ const ADMIN_NAV_ITEMS: readonly NavItem[] = [
   { label: "Categories", href: "/admin/categories", icon: FolderTree, status: "ready" },
   { label: "Subcategories", href: "/admin/subcategories", icon: Layers, status: "ready" },
   { label: "Brands", href: "/admin/brands", icon: Tag, status: "ready" },
+  { label: "Branding & Homepage", href: "/admin/homepage", icon: Store, status: "ready" },
   { label: "Theme Studio", href: "/admin/theme-studio", icon: Palette, status: "ready" },
-  { label: "Branding & Homepage", href: "/admin", icon: Store, status: "upcoming" },
 ];
 
 const WARM_PREFETCH_ROUTES = [
@@ -51,6 +51,7 @@ const WARM_PREFETCH_ROUTES = [
   "/admin/categories",
   "/admin/subcategories",
   "/admin/brands",
+  "/admin/homepage",
 ] as const;
 
 const ROUTE_TITLES: Record<string, string> = {
@@ -60,6 +61,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/admin/categories": "Categories",
   "/admin/subcategories": "Subcategories",
   "/admin/brands": "Brands",
+  "/admin/homepage": "Branding & Homepage",
   "/admin/theme-studio": "Theme Studio",
 };
 
