@@ -158,6 +158,9 @@ export function ProductDetailClient({
     product.sellingPrice
   );
   const savingsAmount =
+    Number.isFinite(product.mrp) &&
+    Number.isFinite(product.sellingPrice) &&
+    product.sellingPrice > 0 &&
     product.mrp > product.sellingPrice
       ? product.mrp - product.sellingPrice
       : 0;
@@ -437,7 +440,7 @@ export function ProductDetailClient({
                     <span className="price-numeric font-display text-3xl font-extrabold tracking-tight text-ink-primary sm:text-4xl">
                       {formatINR(product.sellingPrice)}
                     </span>
-                    {product.mrp > product.sellingPrice && (
+                    {savingsAmount > 0 && (
                       <span className="price-numeric text-base text-ink-secondary line-through">
                         MRP {formatINR(product.mrp)}
                       </span>

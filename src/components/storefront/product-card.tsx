@@ -114,12 +114,21 @@ export const ProductCard = React.memo(function ProductCard({
   previewMode = false,
   className,
 }: ProductCardProps) {
-  const hasPricing = product.offerPrice !== null;
+  const hasPricing =
+    product.offerPrice !== null &&
+    Number.isFinite(product.offerPrice) &&
+    product.offerPrice > 0;
+  const hasValidMrp =
+    product.mrp !== null &&
+    Number.isFinite(product.mrp) &&
+    product.mrp > 0;
   const discountPercent =
-    product.mrp !== null && product.offerPrice !== null
+    hasPricing && hasValidMrp && product.mrp !== null && product.offerPrice !== null
       ? calculateDiscountPercent(product.mrp, product.offerPrice)
       : 0;
   const savingsAmount =
+    hasPricing &&
+    hasValidMrp &&
     product.mrp !== null &&
     product.offerPrice !== null &&
     product.mrp > product.offerPrice

@@ -753,7 +753,10 @@ function SpotlightBannerRenderer({
   const visualUrl =
     leadProduct?.imageUrl || config.bannerImageUrl || "/images/feature-showcase.jpg";
   const discount =
-    leadProduct && leadProduct.mrp && leadProduct.offerPrice
+    leadProduct &&
+    leadProduct.mrp !== null &&
+    leadProduct.offerPrice !== null &&
+    leadProduct.offerPrice > 0
       ? calculateDiscountPercent(leadProduct.mrp, leadProduct.offerPrice)
       : 0;
 
@@ -824,7 +827,10 @@ function SpotlightBannerRenderer({
               </p>
             )}
 
-            {leadProduct && leadProduct.offerPrice !== null && (
+            {leadProduct &&
+              leadProduct.offerPrice !== null &&
+              Number.isFinite(leadProduct.offerPrice) &&
+              leadProduct.offerPrice > 0 && (
               <div className="flex flex-wrap items-baseline gap-3 pt-1">
                 <span
                   className={cn(
@@ -834,7 +840,9 @@ function SpotlightBannerRenderer({
                 >
                   {formatINR(leadProduct.offerPrice)}
                 </span>
-                {leadProduct.mrp && leadProduct.mrp > leadProduct.offerPrice && (
+                {leadProduct.mrp !== null &&
+                  Number.isFinite(leadProduct.mrp) &&
+                  leadProduct.mrp > leadProduct.offerPrice && (
                   <span
                     className={cn(
                       "price-numeric text-sm line-through",
