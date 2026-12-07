@@ -2,7 +2,7 @@ import "server-only";
 
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSupabaseServiceClient } from "@/lib/supabase/admin";
-import { getPublishedStoreBrandConfig } from "@/lib/theme/server";
+import { DEFAULT_STORE_BRAND_CONFIG } from "@/lib/config/store";
 import { ORDER_STATUS_META, type OrderStatus } from "@/lib/orders/constants";
 import { formatINR } from "@/lib/utils";
 import { getEmailAdapter } from "./adapters/email";
@@ -59,6 +59,39 @@ interface ServiceOrderSnapshot {
         scheduled_slot?: string | null;
       }[]
     | null;
+}
+
+async function loadStoreBrandingForNotification(): Promise<{
+  storeName: string;
+  storeAddress: string;
+  contactPhone: string | null;
+}> {
+  try {
+    const service = createSupabaseServiceClient();
+    const { data } = await service
+      .from("store_settings")
+      .select("store_name, contact_phone, showroom_address")
+      .eq("id", 1)
+      .maybeSingle();
+
+    return {
+      storeName: data?.store_name || DEFAULT_STORE_BRAND_CONFIG.storeName,
+      storeAddress:
+        data?.showroom_address ||
+        DEFAULT_STORE_BRAND_CONFIG.storeAddress ||
+        "Gonal Showroom, Sakoli (near Bhandara), Maharashtra",
+      contactPhone:
+        data?.contact_phone ?? DEFAULT_STORE_BRAND_CONFIG.contactPhone ?? null,
+    };
+  } catch {
+    return {
+      storeName: DEFAULT_STORE_BRAND_CONFIG.storeName,
+      storeAddress:
+        DEFAULT_STORE_BRAND_CONFIG.storeAddress ||
+        "Gonal Showroom, Sakoli (near Bhandara), Maharashtra",
+      contactPhone: DEFAULT_STORE_BRAND_CONFIG.contactPhone ?? null,
+    };
+  }
 }
 
 async function loadNotificationSettings(): Promise<NotificationSettingsRecord> {
@@ -263,7 +296,7 @@ export async function dispatchCustomerOrderNotification(params: {
           )
           .eq("id", params.orderId)
           .maybeSingle(),
-        getPublishedStoreBrandConfig(),
+        loadStoreBrandingForNotification(),
       ]);
 
     const order = orderRes.data as ServiceOrderSnapshot | null;
@@ -614,7 +647,7 @@ export async function retryFailedNotificationLog(
         .select("*")
         .eq("event_key", logRow.event_key)
         .maybeSingle(),
-      getPublishedStoreBrandConfig(),
+      loadStoreBrandingForNotification(),
     ]);
 
   const order = orderData as ServiceOrderSnapshot | null;

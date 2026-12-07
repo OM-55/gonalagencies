@@ -18,4 +18,13 @@ grant select, insert, update, delete on
   public.notification_opt_outs
 to service_role;
 
+grant select on
+  public.orders,
+  public.order_items,
+  public.order_deliveries,
+  public.products,
+  public.inventory,
+  public.store_settings
+to service_role;
+
 notify pgrst, 'reload schema';
