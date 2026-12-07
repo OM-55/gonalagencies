@@ -110,8 +110,17 @@ export default function CartPage() {
                       className="object-contain p-2"
                     />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center text-slate-400">
-                      <ImageIcon className="h-6 w-6 sm:h-7 sm:w-7" />
+                    <div
+                      className="flex h-full w-full items-center justify-center"
+                      style={{
+                        backgroundImage:
+                          "radial-gradient(color-mix(in srgb, var(--text-primary) 9%, transparent) 1px, transparent 1px)",
+                        backgroundSize: "10px 10px",
+                      }}
+                    >
+                      <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface text-brand-primary shadow-xs">
+                        <ImageIcon className="h-5 w-5" aria-hidden="true" />
+                      </span>
                     </div>
                   )}
                 </div>

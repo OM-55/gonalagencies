@@ -87,12 +87,12 @@ function ProductStageFallback({
         />
       </div>
       {!compact && (
-        <div className="max-w-[92%] space-y-0.5">
-          <p className="truncate text-[10px] font-bold uppercase tracking-[0.16em] text-ink-primary/80">
+        <div className="max-w-[94%] space-y-0.5 px-1">
+          <p className="line-clamp-2 text-[10px] font-bold uppercase leading-tight tracking-[0.12em] text-ink-primary/80">
             {categoryName}
           </p>
           {brandName && brandName !== "Appliance" && (
-            <p className="truncate text-[9px] font-semibold uppercase tracking-[0.14em] text-ink-secondary/75">
+            <p className="truncate text-[9px] font-semibold uppercase tracking-[0.12em] text-ink-secondary/75">
               {brandName} Studio
             </p>
           )}

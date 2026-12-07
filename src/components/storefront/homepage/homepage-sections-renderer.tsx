@@ -226,13 +226,13 @@ function HeroEditorialRenderer({
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
             {config.ctaLabel && (
               <Button
                 asChild={!previewMode}
                 size="lg"
                 variant="accent"
-                className="w-full px-4 sm:w-auto sm:px-6"
+                className="w-full px-5 sm:w-auto sm:px-6"
               >
                 {previewMode ? (
                   <span>
@@ -241,7 +241,7 @@ function HeroEditorialRenderer({
                   </span>
                 ) : (
                   <Link href={config.ctaHref || "/products"}>
-                    <span className="truncate">{config.ctaLabel}</span>
+                    <span>{config.ctaLabel}</span>
                     <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                   </Link>
                 )}
@@ -253,7 +253,7 @@ function HeroEditorialRenderer({
                 size="lg"
                 variant="outline"
                 className={cn(
-                  "w-full px-4 sm:w-auto sm:px-6",
+                  "w-full px-5 sm:w-auto sm:px-6",
                   dark && "border-white/30 bg-transparent text-white hover:bg-white/10"
                 )}
               >
@@ -261,7 +261,7 @@ function HeroEditorialRenderer({
                   <span>{config.secondaryCtaLabel}</span>
                 ) : (
                   <Link href={config.secondaryCtaHref || "/products"}>
-                    <span className="truncate">{config.secondaryCtaLabel}</span>
+                    <span>{config.secondaryCtaLabel}</span>
                   </Link>
                 )}
               </Button>
@@ -271,7 +271,7 @@ function HeroEditorialRenderer({
           {/* Grounded Showroom Authority Strip */}
           <dl
             className={cn(
-              "grid grid-cols-3 gap-2 border-t pt-4 sm:gap-4 sm:pt-5",
+              "grid grid-cols-3 gap-2.5 border-t pt-4 sm:gap-4 sm:pt-5",
               dark ? "border-white/15" : "border-line"
             )}
           >
@@ -282,21 +282,21 @@ function HeroEditorialRenderer({
             ].map((item) => {
               const Icon = item.icon;
               return (
-                <div key={item.title} className="space-y-0.5">
+                <div key={item.title} className="space-y-1">
                   <dt
                     className={cn(
-                      "flex items-center gap-1 text-[11px] font-bold sm:text-xs",
+                      "flex flex-col items-start gap-1 text-[11px] font-bold leading-tight sm:flex-row sm:items-center sm:gap-1.5 sm:text-xs",
                       dark ? "text-white" : "text-ink-primary"
                     )}
                   >
                     <Icon
                       className={cn(
-                        "h-3.5 w-3.5 shrink-0",
+                        "h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5",
                         dark ? "text-amber-300" : "text-brand-primary"
                       )}
                       aria-hidden="true"
                     />
-                    <span className="truncate">{item.title}</span>
+                    <span>{item.title}</span>
                   </dt>
                   <dd
                     className={cn(
@@ -1062,13 +1062,24 @@ function BrandWallRenderer({
           previewMode={previewMode}
         />
 
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-3 lg:grid-cols-6">
+        <div
+          className={cn(
+            "grid gap-3 sm:gap-4",
+            activeBrands.length === 1
+              ? "grid-cols-1 sm:max-w-md"
+              : activeBrands.length === 2
+                ? "grid-cols-2 lg:max-w-2xl"
+                : activeBrands.length === 3
+                  ? "grid-cols-2 sm:grid-cols-3"
+                  : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6"
+          )}
+        >
           {activeBrands.map((brandItem) => (
             <ConditionalLink
               key={brandItem.id}
               previewMode={previewMode}
               href={`/search?q=${encodeURIComponent(brandItem.name)}`}
-              className="group flex flex-col justify-between gap-4 bg-surface p-4 transition-colors duration-150 hover:bg-subtle sm:p-5"
+              className="group flex flex-col justify-between gap-4 rounded-2xl border border-line bg-surface p-4 transition-all duration-150 hover:-translate-y-0.5 hover:border-brand-primary/45 hover:bg-subtle/60 sm:p-5"
             >
               <div className="flex items-center justify-between gap-2">
                 {brandItem.logoUrl ? (
