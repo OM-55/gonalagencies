@@ -53,6 +53,8 @@ export interface StorefrontCustomerSummary {
   userId: string;
   email: string;
   fullName: string | null;
+  isAdmin?: boolean;
+  adminRole?: "owner" | "manager" | "staff" | null;
 }
 
 export interface ProductCardData {

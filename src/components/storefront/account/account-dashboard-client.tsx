@@ -16,6 +16,7 @@ import {
   Phone,
   Plus,
   Scale,
+  ShieldCheck,
   ShoppingCart,
   Star,
   Trash2,
@@ -44,10 +45,12 @@ const INITIAL_RESULT: AccountActionResult = { error: null, success: null };
 
 export function AccountDashboardClient({
   account,
+  adminRole = null,
   notice,
   verified,
 }: {
   account: CustomerAccountData;
+  adminRole?: "owner" | "manager" | "staff" | null;
   notice?: string;
   verified?: boolean;
 }) {
@@ -140,12 +143,22 @@ export function AccountDashboardClient({
           </div>
         </div>
 
-        <form action={signOutCustomerAction}>
-          <Button type="submit" variant="outline">
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-            <span>Sign Out</span>
-          </Button>
-        </form>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {adminRole && (
+            <Button asChild variant="accent">
+              <Link href="/admin">
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                <span>Admin Panel</span>
+              </Link>
+            </Button>
+          )}
+          <form action={signOutCustomerAction}>
+            <Button type="submit" variant="outline">
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              <span>Sign Out</span>
+            </Button>
+          </form>
+        </div>
       </div>
 
       {/* Banners */}

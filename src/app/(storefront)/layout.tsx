@@ -22,6 +22,8 @@ export default async function StorefrontLayout({
         userId: customerSession.userId,
         email: customerSession.email,
         fullName: customerSession.fullName,
+        isAdmin: customerSession.isAdmin,
+        adminRole: customerSession.adminRole,
       }
     : null;
 

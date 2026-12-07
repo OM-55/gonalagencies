@@ -42,6 +42,8 @@ import { cn, formatINR } from "@/lib/utils";
 const INITIAL_ADDR_STATE: AccountActionResult = { error: null, success: null };
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const GUEST_CHECKOUT_DRAFT_KEY = "gonal_guest_checkout_draft_v1";
+const CHECKOUT_IDEM_KEY = "gonal_checkout_idem_v1";
 
 const EMPTY_VALIDATION: CheckoutValidationSummary = {
   items: [],
@@ -156,9 +158,11 @@ export function CheckoutClient({
   const [guestValidationLoaded, setGuestValidationLoaded] =
     React.useState(!isGuest);
 
-  // Guest form state
+  // Guest form state + automatic sessionStorage progress preservation
   const [guestForm, setGuestForm] =
     React.useState<GuestFormState>(INITIAL_GUEST_FORM);
+  const [draftLoaded, setDraftLoaded] = React.useState(!isGuest);
+  const [draftRestored, setDraftRestored] = React.useState(false);
   const [guestFieldErrors, setGuestFieldErrors] = React.useState<
     Partial<Record<keyof GuestFormState, string>>
   >({});
@@ -193,7 +197,7 @@ export function CheckoutClient({
       setShowAddAddress(false);
       router.refresh();
     }
-  }, [addressFormState.success, router]);
+  }, [addressFormState, router]);
 
   const firstEnabledPayment =
     paymentOptions.find((p) => p.enabled)?.id ?? "cod";
@@ -201,16 +205,95 @@ export function CheckoutClient({
     React.useState<string>(firstEnabledPayment);
   const [notes, setNotes] = React.useState("");
 
+  // Restore saved guest checkout draft on mount (survives page refresh & back-navigation)
+  React.useEffect(() => {
+    if (!isGuest) {
+      setDraftLoaded(true);
+      return;
+    }
+    try {
+      const raw = window.sessionStorage.getItem(GUEST_CHECKOUT_DRAFT_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          guestForm?: Partial<GuestFormState>;
+          notes?: string;
+          selectedProvider?: string;
+        };
+        if (parsed.guestForm && typeof parsed.guestForm === "object") {
+          const merged: GuestFormState = {
+            ...INITIAL_GUEST_FORM,
+            fullName: String(parsed.guestForm.fullName ?? ""),
+            phone: String(parsed.guestForm.phone ?? ""),
+            email: String(parsed.guestForm.email ?? ""),
+            line1: String(parsed.guestForm.line1 ?? ""),
+            line2: String(parsed.guestForm.line2 ?? ""),
+            landmark: String(parsed.guestForm.landmark ?? ""),
+            city: String(parsed.guestForm.city ?? ""),
+            state: String(parsed.guestForm.state ?? ""),
+            pincode: String(parsed.guestForm.pincode ?? ""),
+          };
+          const hasAnyValue = Object.values(merged).some(
+            (v) => v.trim().length > 0
+          );
+          if (hasAnyValue) {
+            setGuestForm(merged);
+            setDraftRestored(true);
+          }
+        }
+        if (typeof parsed.notes === "string" && parsed.notes.length > 0) {
+          setNotes(parsed.notes);
+        }
+        if (
+          typeof parsed.selectedProvider === "string" &&
+          paymentOptions.some(
+            (opt) => opt.id === parsed.selectedProvider && opt.enabled
+          )
+        ) {
+          setSelectedProvider(parsed.selectedProvider);
+        }
+      }
+    } catch {
+      // Ignore malformed session draft
+    } finally {
+      setDraftLoaded(true);
+    }
+  }, [isGuest, paymentOptions]);
+
+  // Persist guest form & delivery notes in sessionStorage on every edit
+  React.useEffect(() => {
+    if (!isGuest || !draftLoaded) return;
+    try {
+      const hasAnyValue =
+        Object.values(guestForm).some((v) => v.trim().length > 0) ||
+        notes.trim().length > 0;
+      if (hasAnyValue) {
+        window.sessionStorage.setItem(
+          GUEST_CHECKOUT_DRAFT_KEY,
+          JSON.stringify({ guestForm, notes, selectedProvider })
+        );
+      } else {
+        window.sessionStorage.removeItem(GUEST_CHECKOUT_DRAFT_KEY);
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [isGuest, draftLoaded, guestForm, notes, selectedProvider]);
+
+  const handleClearGuestDraft = () => {
+    setGuestForm(INITIAL_GUEST_FORM);
+    setNotes("");
+    setGuestFieldErrors({});
+    setDraftRestored(false);
+    setSubmitError(null);
+    try {
+      window.sessionStorage.removeItem(GUEST_CHECKOUT_DRAFT_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
   const [submitting, setSubmitting] = React.useState(false);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
-
-  // One stable idempotency key per checkout attempt prevents duplicate orders on retries/double-clicks
-  const idempotencyKeyRef = React.useRef<string>("");
-  React.useEffect(() => {
-    if (!idempotencyKeyRef.current) {
-      idempotencyKeyRef.current = generateIdempotencyKey();
-    }
-  }, []);
 
   // Build live guest cart items payload (only real DB UUIDs)
   const guestValidCartPayload = React.useMemo(
@@ -233,6 +316,36 @@ export function CheckoutClient({
     () => JSON.stringify(guestValidCartPayload),
     [guestValidCartPayload]
   );
+
+  // Cart-fingerprinted idempotency key survives refreshes/interrupted checkout for the
+  // same cart (preventing duplicate orders) while generating a fresh key if cart changes.
+  const idempotencyKeyRef = React.useRef<string>("");
+  const cartFingerprint = isGuest
+    ? `guest:${guestCartKey}`
+    : `user:${validation.items.map((i) => `${i.productId}:${i.quantity}`).join(",")}`;
+
+  React.useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem(CHECKOUT_IDEM_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { sig?: string; key?: string };
+        if (parsed.sig === cartFingerprint && parsed.key) {
+          idempotencyKeyRef.current = parsed.key;
+          return;
+        }
+      }
+      const nextKey = generateIdempotencyKey();
+      idempotencyKeyRef.current = nextKey;
+      window.sessionStorage.setItem(
+        CHECKOUT_IDEM_KEY,
+        JSON.stringify({ sig: cartFingerprint, key: nextKey })
+      );
+    } catch {
+      if (!idempotencyKeyRef.current) {
+        idempotencyKeyRef.current = generateIdempotencyKey();
+      }
+    }
+  }, [cartFingerprint]);
 
   const runLiveValidation = React.useCallback(async () => {
     setValidating(true);
@@ -301,12 +414,20 @@ export function CheckoutClient({
 
     if (isGuest) {
       const errors = validateGuestFormFields(guestForm);
-      if (Object.keys(errors).length > 0) {
+      const firstInvalidKey = Object.keys(errors)[0] as
+        | keyof GuestFormState
+        | undefined;
+      if (firstInvalidKey) {
         setGuestFieldErrors(errors);
         setSubmitError(
-          Object.values(errors)[0] ??
+          errors[firstInvalidKey] ??
             "Please complete all required delivery details."
         );
+        const invalidEl = document.getElementById(`guest-${firstInvalidKey}`);
+        if (invalidEl) {
+          invalidEl.scrollIntoView({ behavior: "smooth", block: "center" });
+          invalidEl.focus();
+        }
         return;
       }
     } else if (!selectedAddressId) {
@@ -366,7 +487,14 @@ export function CheckoutClient({
         return;
       }
 
-      // Clear local guest cart or re-sync authenticated customer cart
+      // Clear saved checkout draft, idempotency token, and local/account cart on success
+      try {
+        window.sessionStorage.removeItem(GUEST_CHECKOUT_DRAFT_KEY);
+        window.sessionStorage.removeItem(CHECKOUT_IDEM_KEY);
+      } catch {
+        // Ignore storage cleanup errors
+      }
+
       if (isGuest) {
         clearCart();
       } else {
@@ -524,7 +652,7 @@ export function CheckoutClient({
           {/* Step 1: Guest Delivery Form OR Signed-In Saved Addresses */}
           {isGuest ? (
             <Card>
-              <CardHeader className="border-b border-line pb-4">
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b border-line pb-4">
                 <CardTitle className="flex items-center gap-2 text-lg">
                   <MapPin
                     className="h-5 w-5 text-brand-primary"
@@ -532,6 +660,21 @@ export function CheckoutClient({
                   />
                   <span>1. Contact &amp; Delivery Address</span>
                 </CardTitle>
+                {(draftRestored ||
+                  Object.values(guestForm).some((v) => v.trim().length > 0)) && (
+                  <div className="flex items-center gap-2">
+                    <Badge variant="success" className="text-[11px]">
+                      Progress Saved
+                    </Badge>
+                    <button
+                      type="button"
+                      onClick={handleClearGuestDraft}
+                      className="text-xs font-semibold text-ink-secondary hover:text-status-danger hover:underline"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                )}
               </CardHeader>
 
               <CardContent className="space-y-4 pt-5">

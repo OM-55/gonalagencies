@@ -24,6 +24,7 @@ export default async function CustomerAccountPage({
   return (
     <AccountDashboardClient
       account={account}
+      adminRole={session.adminRole}
       notice={params.notice}
       verified={params.verified === "1"}
     />

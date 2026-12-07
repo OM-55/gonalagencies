@@ -10,18 +10,57 @@ import {
   hasSupabaseAuthCookieServer,
 } from "@/lib/supabase/server";
 
+export type StorefrontAdminRole = "owner" | "manager" | "staff";
+
+const ADMIN_ROLE_PRIORITY: Record<StorefrontAdminRole, number> = {
+  owner: 3,
+  manager: 2,
+  staff: 1,
+};
+
+interface UserRoleRow {
+  roles: { name: string } | { name: string }[] | null;
+}
+
+function extractPrimaryAdminRole(
+  rows: UserRoleRow[] | null
+): StorefrontAdminRole | null {
+  if (!rows) return null;
+  const found: StorefrontAdminRole[] = [];
+  for (const row of rows) {
+    const rel = row.roles;
+    const names = Array.isArray(rel)
+      ? rel.map((r) => r.name)
+      : rel
+        ? [rel.name]
+        : [];
+    for (const name of names) {
+      if (name === "owner" || name === "manager" || name === "staff") {
+        found.push(name);
+      }
+    }
+  }
+  if (found.length === 0) return null;
+  found.sort((a, b) => ADMIN_ROLE_PRIORITY[b] - ADMIN_ROLE_PRIORITY[a]);
+  return found[0];
+}
+
 export interface CustomerSession {
   userId: string;
   email: string;
   fullName: string | null;
   phone: string | null;
   emailVerified: boolean;
+  isAdmin: boolean;
+  adminRole: StorefrontAdminRole | null;
 }
 
 export interface StorefrontCustomerSummary {
   userId: string;
   email: string;
   fullName: string | null;
+  isAdmin?: boolean;
+  adminRole?: StorefrontAdminRole | null;
 }
 
 /**
@@ -107,11 +146,19 @@ async function resolveCustomerSession(
     user = fetchedUser;
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("email, full_name, phone")
-    .eq("id", user.id)
-    .maybeSingle();
+  const [{ data: profile }, { data: roleRows }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("email, full_name, phone")
+      .eq("id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("user_roles")
+      .select("roles(name)")
+      .eq("user_id", user.id),
+  ]);
+
+  const adminRole = extractPrimaryAdminRole(roleRows as UserRoleRow[] | null);
 
   const metaName =
     typeof user.user_metadata?.full_name === "string"
@@ -128,6 +175,8 @@ async function resolveCustomerSession(
     fullName: profile?.full_name?.trim() || metaName?.trim() || null,
     phone: profile?.phone?.trim() || metaPhone?.trim() || null,
     emailVerified: Boolean(user.email_confirmed_at),
+    isAdmin: adminRole !== null,
+    adminRole,
   };
 }
 

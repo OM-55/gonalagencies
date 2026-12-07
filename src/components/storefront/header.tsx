@@ -20,6 +20,7 @@ import {
   Phone,
   Scale,
   Search,
+  ShieldCheck,
   ShoppingCart,
   Store,
   User,
@@ -335,6 +336,15 @@ export function StorefrontHeader({
           </div>
 
           <div className="flex items-center gap-3">
+            {customer?.isAdmin && (
+              <Link
+                href="/admin"
+                className="inline-flex items-center gap-1.5 rounded-full border border-brand-primary/30 bg-brand-primary/10 px-2.5 py-0.5 text-xs font-bold text-brand-primary transition-colors hover:bg-brand-primary hover:text-brand-primary-fg"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Admin Panel</span>
+              </Link>
+            )}
             <Link
               href="/track-order"
               className="inline-flex items-center gap-1.5 px-2 py-1 text-xs font-semibold text-ink-primary transition-colors hover:text-brand-primary"
@@ -452,6 +462,26 @@ export function StorefrontHeader({
                           <span>My Account ({customerFirstName})</span>
                         </Link>
                       </Button>
+                      {customer.isAdmin && (
+                        <Button
+                          asChild
+                          variant="accent"
+                          className="w-full justify-start"
+                        >
+                          <Link
+                            href="/admin"
+                            onClick={() => setDrawerOpen(false)}
+                          >
+                            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                            <span>
+                              Admin Control Room
+                              {customer.adminRole
+                                ? ` (${customer.adminRole})`
+                                : ""}
+                            </span>
+                          </Link>
+                        </Button>
+                      )}
                       <form action={signOutCustomerAction}>
                         <Button
                           type="submit"
@@ -571,6 +601,17 @@ export function StorefrontHeader({
           <div className="hidden sm:block md:hidden">
             <ColorModeToggle compact />
           </div>
+
+          {customer?.isAdmin && (
+            <Link
+              href="/admin"
+              aria-label="Open Admin Control Room"
+              className="hidden min-h-[40px] items-center gap-1.5 rounded-token-md border border-brand-primary/30 bg-brand-primary/10 px-2.5 text-xs font-bold text-brand-primary transition-colors hover:bg-brand-primary hover:text-brand-primary-fg md:inline-flex lg:px-3 lg:text-sm"
+            >
+              <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Admin</span>
+            </Link>
+          )}
 
           {customer ? (
             <Link
