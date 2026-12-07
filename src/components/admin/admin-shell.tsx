@@ -258,14 +258,14 @@ export function AdminShell({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-line bg-surface px-4 lg:px-6">
-          <div className="flex items-center gap-2.5">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-line bg-surface px-3.5 sm:gap-3 lg:px-6">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
                 <button
                   type="button"
                   aria-label="Open admin menu"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-token-md border border-line bg-surface text-ink-primary hover:bg-subtle lg:hidden"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-token-md border border-line bg-surface text-ink-primary hover:bg-subtle lg:hidden"
                 >
                   <Menu className="h-5 w-5" aria-hidden="true" />
                 </button>
@@ -306,12 +306,12 @@ export function AdminShell({
               </SheetContent>
             </Sheet>
 
-            <span className="font-display text-base font-semibold text-ink-primary">
+            <span className="truncate font-display text-sm font-semibold text-ink-primary sm:text-base">
               {pageTitle}
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <Button
               type="button"
               size="sm"
@@ -320,7 +320,7 @@ export function AdminShell({
               disabled={isRefreshing}
               aria-label="Refresh admin data"
               title="Refresh live data"
-              className="px-2.5"
+              className="px-2 sm:px-2.5"
             >
               <RefreshCw
                 className={cn("h-4 w-4", isRefreshing && "animate-spin")}
@@ -328,11 +328,22 @@ export function AdminShell({
               />
               <span className="hidden sm:inline">Refresh</span>
             </Button>
-            <ColorModeToggle />
-            <Button asChild size="sm" variant="outline">
-              <Link href="/">
-                <span>View Storefront</span>
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            <div className="sm:hidden">
+              <ColorModeToggle compact />
+            </div>
+            <div className="hidden sm:block">
+              <ColorModeToggle />
+            </div>
+            <Button
+              asChild
+              size="sm"
+              variant="outline"
+              className="px-2.5 sm:px-3"
+            >
+              <Link href="/" aria-label="View Storefront">
+                <span className="hidden sm:inline">View Storefront</span>
+                <span className="sm:hidden">Store</span>
+                <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               </Link>
             </Button>
           </div>

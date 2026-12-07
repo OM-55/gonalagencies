@@ -568,7 +568,7 @@ export function StorefrontHeader({
 
         {/* Action Cluster */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <div className="md:hidden">
+          <div className="hidden sm:block md:hidden">
             <ColorModeToggle compact />
           </div>
 
