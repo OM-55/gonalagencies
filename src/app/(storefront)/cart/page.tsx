@@ -214,15 +214,16 @@ export default function CartPage() {
               </div>
 
               <Button asChild size="lg" variant="accent" className="w-full">
-                <Link href={customer ? "/checkout" : "/login?next=/checkout"}>
-                  <span>
-                    {customer
-                      ? "Proceed to Checkout"
-                      : "Sign In to Checkout"}
-                  </span>
+                <Link href="/checkout">
+                  <span>Proceed to Checkout</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </Button>
+              {!customer && (
+                <p className="text-center text-xs text-ink-secondary">
+                  Guest checkout enabled — no account required.
+                </p>
+              )}
             </Card>
           </div>
         </div>

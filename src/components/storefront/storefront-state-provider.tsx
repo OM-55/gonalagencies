@@ -41,6 +41,7 @@ export const MAX_COMPARE_ITEMS = 3;
 
 interface StorefrontStateContextValue {
   customer: StorefrontCustomerSummary | null;
+  hydrated: boolean;
   cartItems: CartLineItem[];
   cartCount: number;
   cartSubtotal: number;
@@ -550,6 +551,7 @@ export function StorefrontStateProvider({
     <StorefrontStateContext.Provider
       value={{
         customer,
+        hydrated,
         cartItems,
         cartCount,
         cartSubtotal,
@@ -698,9 +700,7 @@ export function StorefrontStateProvider({
                     variant="accent"
                     onClick={() => setCartDrawerOpen(false)}
                   >
-                    <Link href={customer ? "/checkout" : "/login?next=/checkout"}>
-                      Checkout
-                    </Link>
+                    <Link href="/checkout">Checkout</Link>
                   </Button>
                 </div>
               </div>

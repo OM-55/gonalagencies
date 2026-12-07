@@ -1,11 +1,26 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { validateCustomerCartForCheckout } from "@/lib/checkout/server";
+import {
+  validateCartItemsForCheckout,
+  validateCustomerCartForCheckout,
+} from "@/lib/checkout/server";
+
+const guestValidateSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        productId: z.string().min(1),
+        quantity: z.number().int().min(1).max(20),
+      })
+    )
+    .max(50),
+});
 
 /**
  * GET /api/checkout/validate
- * Re-validates the signed-in customer's cart against live database prices and stock.
+ * Re-validates the signed-in customer's DB cart against live prices and stock.
  */
 export async function GET() {
   if (!isSupabaseConfigured()) {
@@ -22,11 +37,42 @@ export async function GET() {
 
   if (!user) {
     return NextResponse.json(
-      { error: "Please sign in to proceed to checkout." },
+      { error: "Sign in or POST guest cart items to validate checkout." },
       { status: 401 }
     );
   }
 
   const summary = await validateCustomerCartForCheckout(user.id);
+  return NextResponse.json(summary);
+}
+
+/**
+ * POST /api/checkout/validate
+ * Re-validates a guest visitor's cart items against live database prices and stock.
+ */
+export async function POST(request: NextRequest) {
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json(
+      { error: "Checkout is not available in preview mode." },
+      { status: 503 }
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
+
+  const parsed = guestValidateSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? "Invalid cart payload." },
+      { status: 400 }
+    );
+  }
+
+  const summary = await validateCartItemsForCheckout(parsed.data.items);
   return NextResponse.json(summary);
 }

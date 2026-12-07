@@ -129,8 +129,13 @@ export function StorefrontFooter({
               </Link>
             </li>
             <li>
+              <Link href="/track-order" className="hover:text-brand-primary">
+                Track Guest / Store Order
+              </Link>
+            </li>
+            <li>
               <Link href="/account/orders" className="hover:text-brand-primary">
-                Order History &amp; Tracking
+                My Order History
               </Link>
             </li>
             <li>

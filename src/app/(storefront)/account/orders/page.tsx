@@ -9,6 +9,7 @@ import {
   PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_META,
 } from "@/lib/orders/constants";
+import { ClaimGuestOrderCard } from "@/components/storefront/orders/claim-guest-order-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -20,9 +21,17 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function CustomerOrdersPage() {
-  const session = await requireCustomerSession("/account/orders");
+export default async function CustomerOrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ claim?: string }>;
+}) {
+  const [session, params] = await Promise.all([
+    requireCustomerSession("/account/orders"),
+    searchParams,
+  ]);
   const orders = await getCustomerOrders(session.userId);
+  const claimOrderNumber = params.claim?.trim().toUpperCase() ?? "";
 
   return (
     <div className="mx-auto max-w-[1360px] space-y-6 px-4 py-8 sm:py-10 lg:px-6">
@@ -56,6 +65,8 @@ export default async function CustomerOrdersPage() {
           </Button>
         </div>
       </div>
+
+      <ClaimGuestOrderCard initialOrderNumber={claimOrderNumber} />
 
       {orders.length === 0 ? (
         <Card className="flex flex-col items-center justify-center gap-4 px-6 py-16 text-center">

@@ -2,6 +2,11 @@ import "server-only";
 
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseServiceClient } from "@/lib/supabase/admin";
+import {
+  verifyGuestTrackingTokenHash,
+  verifyPhoneMatchConstantTime,
+} from "@/lib/checkout/guest-security";
 import type { OrderStatus, PaymentStatus } from "./constants";
 
 export interface ShippingAddressSnapshot {
@@ -308,4 +313,68 @@ export async function getAdminOrderById(
 
   if (error || !data) return null;
   return mapOrderRow(data as RawOrderRow);
+}
+
+interface RawServerOrderRow extends RawOrderRow {
+  guest_access_token_hash?: string | null;
+}
+
+/**
+ * Verifies a guest order using the HttpOnly tracking token cookie (constant-time SHA-256 check).
+ * Returns null if order does not exist, belongs to a registered user, or token does not match.
+ */
+export async function getVerifiedGuestOrderByToken(
+  orderNumber: string,
+  rawToken: string | null | undefined
+): Promise<OrderDetailRecord | null> {
+  if (!isSupabaseConfigured() || !orderNumber.trim() || !rawToken) return null;
+
+  const serviceClient = createSupabaseServiceClient();
+  const { data, error } = await serviceClient.rpc(
+    "get_order_for_server_verification",
+    { p_order_number: orderNumber.trim() }
+  );
+
+  if (error || !data) return null;
+  const row = data as RawServerOrderRow;
+
+  // Never expose a registered customer's order via guest token lookup
+  if (row.user_id !== null) return null;
+
+  if (!verifyGuestTrackingTokenHash(rawToken, row.guest_access_token_hash)) {
+    return null;
+  }
+
+  return mapOrderRow(row);
+}
+
+/**
+ * Verifies a guest (or customer) order lookup via Order Number + 10-digit Mobile Number.
+ * Constant-time phone comparison; returns null on any mismatch to prevent enumeration.
+ */
+export async function getVerifiedOrderByNumberAndPhone(
+  orderNumber: string,
+  providedPhone: string
+): Promise<{ order: OrderDetailRecord; isGuestOrder: boolean } | null> {
+  if (!isSupabaseConfigured() || !orderNumber.trim() || !providedPhone.trim()) {
+    return null;
+  }
+
+  const serviceClient = createSupabaseServiceClient();
+  const { data, error } = await serviceClient.rpc(
+    "get_order_for_server_verification",
+    { p_order_number: orderNumber.trim() }
+  );
+
+  if (error || !data) return null;
+  const row = data as RawServerOrderRow;
+
+  if (!verifyPhoneMatchConstantTime(providedPhone, row.customer_phone)) {
+    return null;
+  }
+
+  return {
+    order: mapOrderRow(row),
+    isGuestOrder: row.user_id === null,
+  };
 }

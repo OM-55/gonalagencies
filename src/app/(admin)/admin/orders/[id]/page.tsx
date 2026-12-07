@@ -60,6 +60,7 @@ export default async function AdminOrderDetailPage({
             </h1>
             <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
             <Badge variant={paymentMeta.variant}>{paymentMeta.label}</Badge>
+            {order.userId === null && <Badge variant="primary">Guest Order</Badge>}
           </div>
           <p className="text-sm text-ink-secondary">
             Placed {formatOrderDateTimeIST(order.createdAt)} ·{" "}

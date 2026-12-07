@@ -1,0 +1,108 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { normalizeIndianMobile } from "@/lib/checkout/guest-security";
+import { getVerifiedOrderByNumberAndPhone } from "@/lib/orders/server";
+
+const trackOrderSchema = z.object({
+  orderNumber: z
+    .string()
+    .trim()
+    .min(6, "Enter your Gonal order number (e.g. GNL-20261207-XXXXXX).")
+    .max(40, "Invalid order number."),
+  phone: z
+    .string()
+    .trim()
+    .refine(
+      (v) => normalizeIndianMobile(v) !== null,
+      "Enter the 10-digit mobile number used during checkout."
+    ),
+});
+
+/**
+ * POST /api/orders/track
+ * Securely looks up an order by verifying BOTH Order Number AND 10-digit Mobile Number.
+ * Returns a uniform 404 error on any mismatch so attackers cannot enumerate valid order numbers.
+ */
+export async function POST(request: NextRequest) {
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json(
+      { error: "Order tracking is not configured in this environment." },
+      { status: 503 }
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+  }
+
+  const parsed = trackOrderSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? "Check your tracking details." },
+      { status: 400 }
+    );
+  }
+
+  const result = await getVerifiedOrderByNumberAndPhone(
+    parsed.data.orderNumber,
+    parsed.data.phone
+  );
+
+  if (!result) {
+    return NextResponse.json(
+      {
+        error:
+          "We could not find an order matching that Order Number and Mobile Number. Please check both details and try again.",
+      },
+      { status: 404 }
+    );
+  }
+
+  // Return safe tracking view (omitting internal user_id and raw payment gateway blobs)
+  const { order, isGuestOrder } = result;
+  return NextResponse.json({
+    isGuestOrder,
+    order: {
+      orderNumber: order.orderNumber,
+      orderStatus: order.orderStatus,
+      paymentMethod: order.paymentMethod,
+      paymentStatus: order.paymentStatus,
+      subtotal: order.subtotal,
+      discountAmount: order.discountAmount,
+      deliveryFee: order.deliveryFee,
+      totalAmount: order.totalAmount,
+      itemCount: order.itemCount,
+      createdAt: order.createdAt,
+      customerName: order.customerName,
+      shippingAddress: {
+        recipientName: order.shippingAddress.recipientName,
+        line1: order.shippingAddress.line1,
+        line2: order.shippingAddress.line2,
+        landmark: order.shippingAddress.landmark,
+        city: order.shippingAddress.city,
+        state: order.shippingAddress.state,
+        pincode: order.shippingAddress.pincode,
+      },
+      items: order.items.map((item) => ({
+        id: item.id,
+        productTitle: item.productTitle,
+        sku: item.sku,
+        imageUrl: item.imageUrl,
+        unitPrice: item.unitPrice,
+        unitMrp: item.unitMrp,
+        quantity: item.quantity,
+        lineTotal: item.lineTotal,
+      })),
+      history: order.history.map((h) => ({
+        id: h.id,
+        toStatus: h.toStatus,
+        note: h.note,
+        createdAt: h.createdAt,
+      })),
+    },
+  });
+}

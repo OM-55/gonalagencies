@@ -16,6 +16,7 @@ import {
   LogOut,
   MapPin,
   Menu,
+  Package,
   Phone,
   Scale,
   Search,
@@ -334,6 +335,13 @@ export function StorefrontHeader({
           </div>
 
           <div className="flex items-center gap-3">
+            <Link
+              href="/track-order"
+              className="inline-flex items-center gap-1.5 px-2 py-1 text-xs font-semibold text-ink-primary transition-colors hover:text-brand-primary"
+            >
+              <Package className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
+              <span>Track Order</span>
+            </Link>
             <span className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-ink-secondary">
               <Globe className="h-3.5 w-3.5" aria-hidden="true" />
               <span>English</span>
@@ -478,6 +486,12 @@ export function StorefrontHeader({
                     </div>
                   )}
 
+                  <Button asChild variant="outline" className="w-full justify-start">
+                    <Link href="/track-order" onClick={() => setDrawerOpen(false)}>
+                      <Package className="h-4 w-4" aria-hidden="true" />
+                      <span>Track Your Order</span>
+                    </Link>
+                  </Button>
                   <Button asChild variant="outline" className="w-full justify-start">
                     <Link href={compareHref} onClick={() => setDrawerOpen(false)}>
                       <Scale className="h-4 w-4" aria-hidden="true" />

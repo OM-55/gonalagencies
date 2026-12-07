@@ -152,6 +152,9 @@ export default async function AdminOrdersPage({
                         {PAYMENT_METHOD_LABELS[order.paymentMethod] ??
                           order.paymentMethod}
                       </Badge>
+                      {order.userId === null && (
+                        <Badge variant="primary">Guest</Badge>
+                      )}
                     </div>
                     <p className="text-sm font-medium text-ink-primary">
                       {order.customerName} · {order.customerPhone}

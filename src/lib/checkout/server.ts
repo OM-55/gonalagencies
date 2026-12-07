@@ -1,8 +1,14 @@
 import "server-only";
 
+import { createClient } from "@supabase/supabase-js";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getStockStatus } from "@/lib/catalog/stock";
+
+export interface CartItemInput {
+  productId: string;
+  quantity: number;
+}
 
 export interface ValidatedCheckoutItem {
   productId: string;
@@ -66,6 +72,18 @@ interface RawCartProduct {
     | null;
 }
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function createPublicCatalogReadClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !anonKey) return null;
+  return createClient(url, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
 /**
  * Server-side delivery fee policy (never trusted from client).
  * Standard showroom local delivery is ₹0; adjustable server-side in one place.
@@ -76,11 +94,11 @@ export function computeServerDeliveryFee(subtotal: number): number {
 }
 
 /**
- * Revalidates the authenticated customer's DB cart against live `products` and `inventory`.
+ * Shared live-DB cart validation used by BOTH guest checkout and authenticated checkout.
  * Never trusts client-submitted prices, discounts, or stock flags.
  */
-export async function validateCustomerCartForCheckout(
-  userId: string
+export async function validateCartItemsForCheckout(
+  rawItems: readonly CartItemInput[]
 ): Promise<CheckoutValidationSummary> {
   const empty: CheckoutValidationSummary = {
     items: [],
@@ -94,43 +112,42 @@ export async function validateCustomerCartForCheckout(
     payableTotal: 0,
   };
 
-  if (!isSupabaseConfigured()) return empty;
+  if (!isSupabaseConfigured() || rawItems.length === 0) return empty;
 
-  const supabase = await createSupabaseServerClient();
+  // Deduplicate repeated productIds safely
+  const qtyByProduct = new Map<string, number>();
+  const orderedIds: string[] = [];
+  for (const row of rawItems) {
+    const cleanId = row.productId.trim();
+    if (!cleanId) continue;
+    if (!qtyByProduct.has(cleanId)) orderedIds.push(cleanId);
+    qtyByProduct.set(cleanId, (qtyByProduct.get(cleanId) ?? 0) + row.quantity);
+  }
 
-  const { data: cartRow } = await supabase
-    .from("carts")
-    .select("id")
-    .eq("user_id", userId)
-    .maybeSingle();
+  if (orderedIds.length === 0) return empty;
 
-  if (!cartRow?.id) return empty;
+  const validUuids = orderedIds.filter((id) => UUID_REGEX.test(id));
+  const client = createPublicCatalogReadClient();
+  if (!client) return empty;
 
-  const { data: rawCartItems } = await supabase
-    .from("cart_items")
-    .select("product_id, quantity")
-    .eq("cart_id", cartRow.id)
-    .order("created_at", { ascending: true });
-
-  if (!rawCartItems || rawCartItems.length === 0) return empty;
-
-  const productIds = rawCartItems.map((row) => row.product_id);
-
-  // Under RLS, customers can only read `status = 'published'` products;
-  // any archived/unpublished/deleted product will simply be absent from `productRows`.
-  const { data: productRows } = await supabase
-    .from("products")
-    .select(
-      `
-      id, slug, name, sku, brand_name_snapshot, selling_price, mrp, status,
-      delivery_info, installation_info,
-      brands(name),
-      product_images(url, is_primary, sort_order),
-      inventory(stock_qty, low_stock_threshold, allow_backorder)
-    `
-    )
-    .eq("status", "published")
-    .in("id", productIds);
+  // Public anon RLS only returns `status = 'published'` products;
+  // any draft/archived/deleted product is automatically absent from `productRows`.
+  const { data: productRows } =
+    validUuids.length > 0
+      ? await client
+          .from("products")
+          .select(
+            `
+            id, slug, name, sku, brand_name_snapshot, selling_price, mrp, status,
+            delivery_info, installation_info,
+            brands(name),
+            product_images(url, is_primary, sort_order),
+            inventory(stock_qty, low_stock_threshold, allow_backorder)
+          `
+          )
+          .eq("status", "published")
+          .in("id", validUuids)
+      : { data: [] };
 
   const byId = new Map<string, RawCartProduct>(
     ((productRows ?? []) as RawCartProduct[]).map((p) => [p.id, p])
@@ -139,20 +156,21 @@ export async function validateCustomerCartForCheckout(
   const items: ValidatedCheckoutItem[] = [];
   const issues: string[] = [];
 
-  for (const row of rawCartItems) {
-    const prod = byId.get(row.product_id);
+  for (const productId of orderedIds) {
+    const quantity = qtyByProduct.get(productId) ?? 0;
+    const prod = byId.get(productId);
     if (!prod) {
       const msg =
         "One item in your cart is no longer available. Please remove it from your cart before placing an order.";
       issues.push(msg);
       items.push({
-        productId: row.product_id,
+        productId,
         slug: null,
         title: "Unavailable Appliance",
         brandName: "Gonal",
         sku: "N/A",
         imageUrl: null,
-        quantity: row.quantity,
+        quantity,
         unitPrice: 0,
         unitMrp: 0,
         lineTotal: 0,
@@ -191,12 +209,12 @@ export async function validateCustomerCartForCheckout(
     });
 
     let itemIssue: string | null = null;
-    if (row.quantity <= 0 || row.quantity > 20) {
-      itemIssue = `Invalid quantity (${row.quantity}) for "${prod.name}".`;
+    if (quantity <= 0 || quantity > 20) {
+      itemIssue = `Invalid quantity (${quantity}) for "${prod.name}".`;
     } else if (!allowBackorder && stockQty <= 0) {
       itemIssue = `"${prod.name}" is currently Out of Stock. Remove it from your cart to continue.`;
-    } else if (!allowBackorder && stockQty < row.quantity) {
-      itemIssue = `Only ${stockQty} unit(s) left for "${prod.name}" (you have ${row.quantity} in cart). Please reduce quantity.`;
+    } else if (!allowBackorder && stockQty < quantity) {
+      itemIssue = `Only ${stockQty} unit(s) left for "${prod.name}" (you have ${quantity} in cart). Please reduce quantity.`;
     }
 
     if (itemIssue) {
@@ -210,10 +228,10 @@ export async function validateCustomerCartForCheckout(
       brandName: brandRel?.name || prod.brand_name_snapshot || "Appliance",
       sku: prod.sku,
       imageUrl: sortedImages[0]?.url ?? null,
-      quantity: row.quantity,
+      quantity,
       unitPrice,
       unitMrp,
-      lineTotal: Math.round(unitPrice * row.quantity * 100) / 100,
+      lineTotal: Math.round(unitPrice * quantity * 100) / 100,
       stockQty,
       lowStockThreshold,
       allowBackorder,
@@ -248,4 +266,44 @@ export async function validateCustomerCartForCheckout(
     deliveryFee,
     payableTotal,
   };
+}
+
+/**
+ * Revalidates the authenticated customer's DB cart against live `products` and `inventory`.
+ */
+export async function validateCustomerCartForCheckout(
+  userId: string
+): Promise<CheckoutValidationSummary> {
+  if (!isSupabaseConfigured()) {
+    return validateCartItemsForCheckout([]);
+  }
+
+  const supabase = await createSupabaseServerClient();
+
+  const { data: cartRow } = await supabase
+    .from("carts")
+    .select("id")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (!cartRow?.id) {
+    return validateCartItemsForCheckout([]);
+  }
+
+  const { data: rawCartItems } = await supabase
+    .from("cart_items")
+    .select("product_id, quantity")
+    .eq("cart_id", cartRow.id)
+    .order("created_at", { ascending: true });
+
+  if (!rawCartItems || rawCartItems.length === 0) {
+    return validateCartItemsForCheckout([]);
+  }
+
+  return validateCartItemsForCheckout(
+    rawCartItems.map((row) => ({
+      productId: row.product_id,
+      quantity: row.quantity,
+    }))
+  );
 }
