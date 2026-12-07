@@ -434,9 +434,27 @@ export function CheckoutClient({
       {/* Optional Sign-In Prompt for Guest Shoppers (shown at most once per session) */}
       <GuestSignInPrompt enabled={isGuest && validation.items.length > 0} />
 
-      <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
+      <div className="grid gap-6 sm:gap-8 lg:grid-cols-12 lg:items-start">
+        {/* Compact Mobile Order Payable Strip (visible above delivery form on <lg) */}
+        <div className="flex items-center justify-between gap-3 rounded-token-md border border-line bg-surface px-4 py-3 lg:hidden">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-ink-secondary">
+              Order Summary ({validation.itemCount} item
+              {validation.itemCount === 1 ? "" : "s"})
+            </p>
+            <p className="text-[11px] text-status-success font-medium">
+              {validation.deliveryFee === 0
+                ? "FREE Showroom Delivery"
+                : `Delivery ${formatINR(validation.deliveryFee)}`}
+            </p>
+          </div>
+          <p className="price-numeric shrink-0 font-display text-lg font-bold text-ink-primary">
+            {formatINR(validation.payableTotal)}
+          </p>
+        </div>
+
         {/* Left 7 Columns: Delivery Address, Payment Method, Notes */}
-        <div className="space-y-6 lg:col-span-7">
+        <div className="min-w-0 space-y-5 sm:space-y-6 lg:col-span-7">
           {/* Guest Convenience Strip */}
           {isGuest && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-token-lg border border-brand-primary/25 bg-brand-primary/[0.04] px-4 py-3 text-sm">

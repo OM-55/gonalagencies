@@ -50,8 +50,8 @@ export default async function CategoryDetailPage({
   const activeSubcategories = category.subcategories.filter((s) => s.isActive);
 
   return (
-    <div className="mx-auto max-w-[1360px] space-y-8 px-4 py-8 sm:py-10 lg:px-6">
-      <div className="space-y-3 border-b border-line pb-6">
+    <div className="mx-auto max-w-[1360px] space-y-5 px-3.5 py-5 sm:space-y-8 sm:px-4 sm:py-10 lg:px-6">
+      <div className="space-y-2.5 border-b border-line pb-4 sm:space-y-3 sm:pb-6">
         <nav
           aria-label="Breadcrumb"
           className="flex items-center gap-1.5 text-xs text-ink-secondary"

@@ -50,7 +50,7 @@ export function CategoryShowcaseSection({
       </div>
 
       {/* Primary Row (4-up on desktop, 2-up on mobile) */}
-      <div className="grid grid-cols-2 gap-3.5 sm:gap-5 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
         {primaryRow.map((category) => (
           <CategoryTile key={category.id} category={category} size="large" />
         ))}
@@ -126,7 +126,7 @@ function CategoryTile({
         "group flex flex-col overflow-hidden rounded-token-lg border border-line bg-surface transition-all duration-200 hover:border-brand-primary/50 hover:shadow-md"
       )}
     >
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-product-stage">
+      <div className="relative aspect-[16/10] w-full overflow-hidden bg-gradient-to-br from-subtle via-product-stage to-brand-primary/[0.06] sm:aspect-[4/3]">
         {category.imageUrl ? (
           <Image
             src={category.imageUrl}
@@ -136,13 +136,15 @@ function CategoryTile({
             className="object-cover transition-transform duration-300 ease-out group-hover:scale-105"
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-brand-primary">
-            <CategoryIcon iconKey={category.iconKey} className="h-10 w-10" />
+          <div className="flex h-full w-full items-center justify-center">
+            <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-brand-primary/15 bg-surface/90 text-brand-primary shadow-xs sm:h-14 sm:w-14">
+              <CategoryIcon iconKey={category.iconKey} className="h-6 w-6 sm:h-7 sm:w-7" />
+            </span>
           </div>
         )}
       </div>
 
-      <div className="flex flex-1 flex-col justify-between gap-1.5 p-3.5 sm:p-4">
+      <div className="flex flex-1 flex-col justify-between gap-1 p-3 sm:gap-1.5 sm:p-4">
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-display text-sm font-bold text-ink-primary transition-colors group-hover:text-brand-primary sm:text-base">
             {category.name}

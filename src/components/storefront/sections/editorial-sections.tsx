@@ -35,7 +35,7 @@ export function SpecialOffersSection({
       aria-labelledby="special-offers-heading"
       className="bg-brand-primary text-brand-primary-fg"
     >
-      <div className="mx-auto grid max-w-[1360px] items-center gap-8 px-4 py-12 sm:py-16 lg:grid-cols-12 lg:gap-12 lg:px-6">
+      <div className="mx-auto grid max-w-[1360px] items-center gap-6 px-4 py-9 sm:py-14 lg:grid-cols-12 lg:gap-12 lg:px-6">
         <div className="space-y-5 lg:col-span-6">
           <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] opacity-85">
             <span
@@ -76,8 +76,8 @@ export function SpecialOffersSection({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 pt-2">
-            <Button asChild size="lg" variant="accent">
+          <div className="flex flex-col gap-2.5 pt-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+            <Button asChild size="lg" variant="accent" className="w-full sm:w-auto">
               <Link href="/products">
                 <span>Explore Appliance Range</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -85,7 +85,7 @@ export function SpecialOffersSection({
             </Button>
             <Link
               href="/support"
-              className="inline-flex min-h-[48px] items-center rounded-token-md border border-current/35 px-5 text-sm font-semibold transition-colors hover:bg-current/10"
+              className="inline-flex min-h-[48px] w-full items-center justify-center rounded-token-md border border-current/35 px-5 text-sm font-semibold transition-colors hover:bg-current/10 sm:w-auto"
             >
               Visit or Contact Showroom
             </Link>
@@ -318,9 +318,9 @@ export function WhyGonalSection({ brand }: { brand: StoreBrandConfig }) {
     <section
       id="why-gonal"
       aria-labelledby="why-gonal-heading"
-      className="border-t border-line bg-subtle/60 py-14 md:py-16"
+      className="border-t border-line bg-subtle/60 py-9 md:py-14"
     >
-      <div className="mx-auto grid max-w-[1360px] gap-10 px-4 lg:grid-cols-12 lg:gap-12 lg:px-6">
+      <div className="mx-auto grid max-w-[1360px] gap-6 px-4 sm:gap-10 lg:grid-cols-12 lg:gap-12 lg:px-6">
         {/* Left Editorial Column */}
         <div className="space-y-5 lg:col-span-4">
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-primary">

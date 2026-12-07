@@ -547,34 +547,60 @@ export function StorefrontStateProvider({
       ? `/compare?ids=${encodeURIComponent(compareIds.join(","))}`
       : "/compare";
 
+  const contextValue = React.useMemo<StorefrontStateContextValue>(
+    () => ({
+      customer,
+      hydrated,
+      cartItems,
+      cartCount,
+      cartSubtotal,
+      wishlistItems,
+      wishlistIds,
+      compareItems,
+      compareIds,
+      cartDrawerOpen,
+      setCartDrawerOpen,
+      toggleWishlist,
+      toggleCompare,
+      removeFromCompare,
+      clearCompare,
+      addToCart,
+      updateCartQuantity,
+      removeFromCart,
+      clearCart,
+      refreshCustomerSync,
+      openQuickView,
+      isWishlisted,
+      isComparing,
+    }),
+    [
+      customer,
+      hydrated,
+      cartItems,
+      cartCount,
+      cartSubtotal,
+      wishlistItems,
+      wishlistIds,
+      compareItems,
+      compareIds,
+      cartDrawerOpen,
+      toggleWishlist,
+      toggleCompare,
+      removeFromCompare,
+      clearCompare,
+      addToCart,
+      updateCartQuantity,
+      removeFromCart,
+      clearCart,
+      refreshCustomerSync,
+      openQuickView,
+      isWishlisted,
+      isComparing,
+    ]
+  );
+
   return (
-    <StorefrontStateContext.Provider
-      value={{
-        customer,
-        hydrated,
-        cartItems,
-        cartCount,
-        cartSubtotal,
-        wishlistItems,
-        wishlistIds,
-        compareItems,
-        compareIds,
-        cartDrawerOpen,
-        setCartDrawerOpen,
-        toggleWishlist,
-        toggleCompare,
-        removeFromCompare,
-        clearCompare,
-        addToCart,
-        updateCartQuantity,
-        removeFromCart,
-        clearCart,
-        refreshCustomerSync,
-        openQuickView,
-        isWishlisted,
-        isComparing,
-      }}
-    >
+    <StorefrontStateContext.Provider value={contextValue}>
       {children}
 
       {/* Slide-Over Shopping Cart Drawer */}
@@ -912,7 +938,7 @@ export function StorefrontStateProvider({
 
       {/* Floating Compare Bar (visible when 1-3 real appliances selected, hidden on /compare) */}
       {compareItems.length > 0 && pathname !== "/compare" && (
-        <div className="fixed inset-x-3 bottom-20 z-30 mx-auto max-w-3xl rounded-token-lg border border-line bg-surface/95 p-3 shadow-xl backdrop-blur-md md:bottom-5">
+        <div className="fixed inset-x-3 bottom-20 z-30 mx-auto max-w-3xl rounded-token-lg border border-line bg-surface p-3 shadow-xl md:bottom-5 md:bg-surface/95 md:backdrop-blur-md">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto no-scrollbar">
               <span className="inline-flex shrink-0 items-center gap-1.5 rounded-token-sm bg-brand-primary/10 px-2.5 py-1 text-xs font-bold text-brand-primary">
@@ -958,7 +984,7 @@ export function StorefrontStateProvider({
         <div
           role="status"
           aria-live="polite"
-          className="fixed right-4 bottom-20 z-50 flex items-center gap-2 rounded-token-md border border-line bg-surface px-4 py-3 text-sm font-medium text-ink-primary shadow-lg md:bottom-6"
+          className="fixed inset-x-3.5 bottom-20 z-50 flex items-center gap-2 rounded-token-md border border-line bg-surface px-4 py-3 text-sm font-medium text-ink-primary shadow-lg sm:inset-x-auto sm:right-4 md:bottom-6"
         >
           <CheckCircle2
             className="h-4 w-4 shrink-0 text-status-success"

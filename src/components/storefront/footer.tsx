@@ -18,7 +18,7 @@ export function StorefrontFooter({
       id="showroom-info"
       className="border-t border-line bg-surface pb-20 md:pb-0"
     >
-      <div className="mx-auto grid max-w-[1360px] gap-10 px-4 py-14 sm:grid-cols-2 lg:grid-cols-12 lg:px-6">
+      <div className="mx-auto grid max-w-[1360px] gap-8 px-4 py-10 sm:grid-cols-2 sm:gap-10 sm:py-14 lg:grid-cols-12 lg:px-6">
         <div className="space-y-4 lg:col-span-4">
           <BrandMark brand={brand} />
           {brand.storeDescription && (

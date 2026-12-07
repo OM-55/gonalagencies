@@ -44,13 +44,13 @@ export default async function SearchPage({
     : categories;
 
   return (
-    <div className="mx-auto max-w-[1360px] space-y-8 px-4 py-8 sm:py-10 lg:px-6">
-      <div className="space-y-4 border-b border-line pb-6">
+    <div className="mx-auto max-w-[1360px] space-y-5 px-3.5 py-5 sm:space-y-8 sm:px-4 sm:py-10 lg:px-6">
+      <div className="space-y-3 border-b border-line pb-4 sm:space-y-4 sm:pb-6">
         <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-primary">
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-brand-primary sm:text-xs">
             Catalogue Search
           </p>
-          <h1 className="font-display text-3xl font-bold text-ink-primary">
+          <h1 className="font-display text-2xl font-bold text-ink-primary sm:text-3xl">
             {query ? `Search results for "${query}"` : "Search Catalogue"}
           </h1>
         </div>

@@ -31,10 +31,10 @@ export default function ProductsLoading() {
           </Card>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-9 xl:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:col-span-9 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
-            <Card key={i} className="overflow-hidden p-4">
-              <div className="aspect-[4/3] w-full animate-pulse rounded-token-md bg-subtle" />
+            <Card key={i} className="overflow-hidden p-3 sm:p-4">
+              <div className="aspect-square w-full animate-pulse rounded-token-md bg-subtle sm:aspect-[4/3]" />
               <div className="mt-4 space-y-2.5">
                 <div className="h-3 w-20 animate-pulse rounded bg-subtle" />
                 <div className="h-5 w-full animate-pulse rounded bg-subtle" />

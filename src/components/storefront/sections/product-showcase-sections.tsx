@@ -65,25 +65,21 @@ export function BestsellersSection({
         </Link>
       </div>
 
-      {/* Horizontal snap scroll on mobile, 4-col grid on desktop */}
-      <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 no-scrollbar md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 md:pb-0 lg:grid-cols-4">
+      {/* Clean 2-col responsive grid on mobile (zero horizontal overflow), 4-col on desktop */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {products.map((product) => (
-          <div
+          <ProductCard
             key={product.id}
-            className="w-[272px] shrink-0 snap-start sm:w-[290px] md:w-auto"
-          >
-            <ProductCard
-              product={product}
-              layout="grid"
-              wishlisted={isWishlisted(product.id)}
-              onToggleWishlist={toggleWishlist}
-              comparing={isComparing(product.id)}
-              onToggleCompare={toggleCompare}
-              onQuickView={openQuickView}
-              onAddToCart={addToCart}
-              className="h-full"
-            />
-          </div>
+            product={product}
+            layout="grid"
+            wishlisted={isWishlisted(product.id)}
+            onToggleWishlist={toggleWishlist}
+            comparing={isComparing(product.id)}
+            onToggleCompare={toggleCompare}
+            onQuickView={openQuickView}
+            onAddToCart={addToCart}
+            className="h-full"
+          />
         ))}
       </div>
     </section>
@@ -118,10 +114,10 @@ export function NewArrivalsSection({
     <section
       id="new-arrivals"
       aria-labelledby="new-arrivals-heading"
-      className="border-y border-line bg-surface py-12 md:py-16"
+      className="border-y border-line bg-surface py-8 md:py-14"
     >
-      <div className="mx-auto max-w-[1360px] space-y-6 px-4 lg:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="mx-auto max-w-[1360px] space-y-5 px-4 sm:space-y-6 lg:px-6">
+        <div className="flex flex-wrap items-end justify-between gap-2 sm:gap-3">
           <div className="space-y-1">
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-primary">
               Fresh Showroom Additions
@@ -133,30 +129,26 @@ export function NewArrivalsSection({
               New Arrivals
             </h2>
           </div>
-          <p className="text-sm text-ink-secondary">
+          <p className="text-xs text-ink-secondary sm:text-sm">
             Modern energy-saving fans, coolers, and kitchen appliances.
           </p>
         </div>
 
-        {/* Mobile horizontal snap shelf */}
-        <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 no-scrollbar lg:hidden">
+        {/* Mobile 2-column responsive grid (zero horizontal overflow) */}
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:hidden">
           {products.map((product) => (
-            <div
+            <ProductCard
               key={product.id}
-              className="w-[272px] shrink-0 snap-start sm:w-[290px]"
-            >
-              <ProductCard
-                product={product}
-                layout="grid"
-                wishlisted={isWishlisted(product.id)}
-                onToggleWishlist={toggleWishlist}
-                comparing={isComparing(product.id)}
-                onToggleCompare={toggleCompare}
-                onQuickView={openQuickView}
-                onAddToCart={addToCart}
-                className="h-full"
-              />
-            </div>
+              product={product}
+              layout="grid"
+              wishlisted={isWishlisted(product.id)}
+              onToggleWishlist={toggleWishlist}
+              comparing={isComparing(product.id)}
+              onToggleCompare={toggleCompare}
+              onQuickView={openQuickView}
+              onAddToCart={addToCart}
+              className="h-full"
+            />
           ))}
         </div>
 
@@ -215,9 +207,9 @@ export function FeaturedShowcaseSection({
     <section
       id="featured-showcase"
       aria-labelledby="featured-showcase-heading"
-      className="border-y border-line bg-surface py-12 md:py-16"
+      className="border-y border-line bg-surface py-8 md:py-14"
     >
-      <div className="mx-auto grid max-w-[1360px] items-center gap-8 px-4 lg:grid-cols-12 lg:gap-12 lg:px-6">
+      <div className="mx-auto grid max-w-[1360px] items-center gap-6 px-4 lg:grid-cols-12 lg:gap-12 lg:px-6">
         {/* Large Product Studio Stage */}
         <div className="lg:col-span-6">
           <div className="relative aspect-[4/3] w-full overflow-hidden rounded-token-lg border border-line bg-product-stage">

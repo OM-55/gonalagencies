@@ -29,10 +29,10 @@ export default async function StorefrontLayout({
     <StorefrontStateProvider initialCustomer={initialCustomer}>
       <div
         id="top"
-        className="storefront-theme flex min-h-dvh flex-col bg-canvas text-ink-primary"
+        className="storefront-theme flex min-h-dvh w-full max-w-full flex-col overflow-x-clip bg-canvas text-ink-primary"
       >
         <StorefrontHeader brand={brand} categories={categories} />
-        <main id="main-content" className="flex-1">
+        <main id="main-content" className="min-w-0 flex-1">
           {children}
         </main>
         <StorefrontFooter brand={brand} categories={categories} />

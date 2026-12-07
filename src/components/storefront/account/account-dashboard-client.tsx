@@ -117,20 +117,20 @@ export function AccountDashboardClient({
   );
 
   return (
-    <div className="mx-auto max-w-[1360px] space-y-8 px-4 py-8 sm:py-10 lg:px-6">
+    <div className="mx-auto max-w-[1360px] space-y-6 px-3.5 py-5 sm:space-y-8 sm:px-4 sm:py-10 lg:px-6">
       {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
-        <div className="space-y-1.5">
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-primary">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5 sm:pb-6">
+        <div className="min-w-0 space-y-1.5">
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-brand-primary sm:text-xs">
             Customer Account
           </p>
-          <h1 className="font-display text-3xl font-bold text-ink-primary">
+          <h1 className="font-display text-2xl font-bold text-ink-primary sm:text-3xl">
             Welcome{account.profile.fullName ? `, ${account.profile.fullName}` : ""}
           </h1>
-          <div className="flex flex-wrap items-center gap-2 text-sm text-ink-secondary">
-            <span className="inline-flex items-center gap-1.5">
-              <Mail className="h-4 w-4" aria-hidden="true" />
-              <span>{account.profile.email}</span>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary sm:text-sm">
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="break-all">{account.profile.email}</span>
             </span>
             {account.profile.emailVerified ? (
               <Badge variant="success">Verified Email</Badge>

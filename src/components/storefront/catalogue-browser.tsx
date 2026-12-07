@@ -500,17 +500,17 @@ export function CatalogueBrowser({
       </aside>
 
       {/* Main Results Column */}
-      <div className="space-y-4 lg:col-span-9">
+      <div className="min-w-0 space-y-4 lg:col-span-9">
         {/* Top Toolbar: Mobile Filter Trigger + Count + Sort + View Toggle */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-token-md border border-line bg-surface px-3.5 py-2.5">
-          <div className="flex items-center gap-2.5">
+        <div className="flex flex-col gap-2.5 rounded-token-md border border-line bg-surface p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-3.5 sm:py-2.5">
+          <div className="flex items-center justify-between gap-2.5 sm:justify-start">
             <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
               <SheetTrigger asChild>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="min-h-[40px] lg:hidden"
+                  className="min-h-[38px] lg:hidden"
                 >
                   <Filter className="h-4 w-4" aria-hidden="true" />
                   <span>
@@ -523,7 +523,7 @@ export function CatalogueBrowser({
               </SheetContent>
             </Sheet>
 
-            <p className="text-sm text-ink-secondary">
+            <p className="text-xs text-ink-secondary sm:text-sm">
               Showing{" "}
               <strong className="price-numeric text-ink-primary">
                 {products.length}
@@ -532,10 +532,10 @@ export function CatalogueBrowser({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center justify-between gap-2 sm:justify-end">
             {/* Sort Select */}
-            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary">
-              <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
+            <label className="inline-flex min-w-0 flex-1 items-center gap-1.5 text-xs font-semibold text-ink-secondary sm:flex-initial">
+              <ArrowUpDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="sr-only sm:not-sr-only">Sort:</span>
               <select
                 aria-label="Sort appliances"
@@ -545,7 +545,7 @@ export function CatalogueBrowser({
                     sort: e.target.value as CatalogueSortOption,
                   })
                 }
-                className="min-h-[38px] rounded-token-sm border border-line bg-canvas px-2.5 py-1.5 text-xs font-semibold text-ink-primary focus:border-brand-primary focus:outline-none"
+                className="min-h-[38px] w-full min-w-0 rounded-token-sm border border-line bg-canvas px-2.5 py-1.5 text-xs font-semibold text-ink-primary focus:border-brand-primary focus:outline-none sm:w-auto"
               >
                 {SORT_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -556,7 +556,7 @@ export function CatalogueBrowser({
             </label>
 
             {/* Grid / List Toggle */}
-            <div className="inline-flex rounded-token-md border border-line bg-canvas p-0.5">
+            <div className="inline-flex shrink-0 rounded-token-md border border-line bg-canvas p-0.5">
               <button
                 type="button"
                 onClick={() => setLayout("grid")}
@@ -666,7 +666,7 @@ export function CatalogueBrowser({
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
             {products.map((product) => (
               <ProductCard
                 key={product.id}

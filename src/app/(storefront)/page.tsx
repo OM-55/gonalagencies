@@ -65,7 +65,7 @@ export default async function StorefrontHomePage() {
   const brandTiles = dbBrands.length > 0 ? dbBrands : getPreviewBrandTiles();
 
   return (
-    <div className="flex flex-col gap-12 md:gap-16">
+    <div className="flex flex-col gap-8 md:gap-14">
       {visibility.hero && (
         <HeroSection
           banner={DEFAULT_HERO_BANNER}

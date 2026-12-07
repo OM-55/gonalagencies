@@ -298,7 +298,7 @@ export function StorefrontHeader({
   );
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur-md">
+    <header className="sticky top-0 z-40 w-full border-b border-line bg-surface shadow-[0_1px_2px_rgba(15,23,42,0.04)] md:bg-surface/95 md:backdrop-blur-md">
       {/* Tier 1: Desktop Utility Strip */}
       <div className="hidden border-b border-line bg-subtle text-xs text-ink-secondary md:block">
         <div className="mx-auto flex h-9 max-w-[1360px] items-center justify-between px-6">
@@ -352,14 +352,14 @@ export function StorefrontHeader({
       </div>
 
       {/* Tier 2: Main Bar */}
-      <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-3 px-4 py-2.5 md:px-6 md:py-3">
-        <div className="flex items-center gap-2">
+      <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-2 px-3.5 py-2 md:gap-3 md:px-6 md:py-3">
+        <div className="flex min-w-0 items-center gap-2">
           <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
             <SheetTrigger asChild>
               <button
                 type="button"
                 aria-label="Open categories menu"
-                className="inline-flex h-11 w-11 items-center justify-center rounded-token-md border border-line bg-surface text-ink-primary hover:bg-subtle lg:hidden"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-token-md border border-line bg-surface text-ink-primary active:scale-95 hover:bg-subtle lg:hidden"
               >
                 <Menu className="h-5 w-5" aria-hidden="true" />
               </button>
@@ -567,7 +567,7 @@ export function StorefrontHeader({
         </div>
 
         {/* Action Cluster */}
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <div className="md:hidden">
             <ColorModeToggle compact />
           </div>
@@ -576,10 +576,10 @@ export function StorefrontHeader({
             <Link
               href="/account"
               aria-label="My customer account"
-              className="hidden min-h-[44px] items-center gap-1.5 rounded-token-md px-3 text-sm font-semibold text-ink-primary transition-colors hover:bg-subtle md:inline-flex"
+              className="inline-flex h-10 min-w-[40px] items-center justify-center gap-1.5 rounded-token-md px-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-subtle md:min-h-[44px] md:px-3"
             >
               <User className="h-5 w-5 text-brand-primary" aria-hidden="true" />
-              <span className="max-w-[110px] truncate hidden lg:inline">
+              <span className="hidden max-w-[110px] truncate lg:inline">
                 {customerFirstName}
               </span>
             </Link>
@@ -587,7 +587,7 @@ export function StorefrontHeader({
             <Link
               href="/login"
               aria-label="Sign in to customer account"
-              className="hidden min-h-[44px] items-center gap-1.5 rounded-token-md px-3 text-sm font-semibold text-ink-primary transition-colors hover:bg-subtle md:inline-flex"
+              className="inline-flex h-10 min-w-[40px] items-center justify-center gap-1.5 rounded-token-md px-2 text-sm font-semibold text-ink-primary transition-colors hover:bg-subtle md:min-h-[44px] md:px-3"
             >
               <LogIn className="h-5 w-5" aria-hidden="true" />
               <span className="hidden lg:inline">Sign In</span>
@@ -639,7 +639,7 @@ export function StorefrontHeader({
       </div>
 
       {/* Mobile Persistent Search Bar */}
-      <div className="relative border-t border-line px-4 py-2 md:hidden">
+      <div className="relative border-t border-line/70 px-3.5 py-2 md:hidden">
         <form
           role="search"
           aria-label="Search store catalog"
@@ -647,7 +647,7 @@ export function StorefrontHeader({
           onSubmit={handleSearchSubmit}
         >
           <Search
-            className="pointer-events-none absolute left-3.5 h-4 w-4 text-ink-secondary"
+            className="pointer-events-none absolute left-3 h-4 w-4 text-ink-secondary"
             aria-hidden="true"
           />
           <Input
@@ -659,13 +659,23 @@ export function StorefrontHeader({
             onBlur={() => setTimeout(() => setMobileSearchFocused(false), 180)}
             placeholder="Search refrigerators, ACs, TVs, fans..."
             aria-label="Search appliances"
-            className="min-h-[42px] pr-20 pl-10 text-sm"
+            className="min-h-[40px] rounded-full bg-subtle/60 pr-20 pl-9 text-sm"
           />
+          {query && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => setQuery("")}
+              className="absolute right-14 inline-flex h-7 w-7 items-center justify-center rounded-full text-ink-secondary hover:bg-subtle hover:text-ink-primary"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
           <Button
             type="submit"
             size="sm"
             variant="primary"
-            className="absolute right-1.5 min-h-[32px] px-3 text-xs"
+            className="absolute right-1 min-h-[32px] rounded-full px-3.5 text-xs"
           >
             Go
           </Button>

@@ -84,7 +84,37 @@ export function ProductDetailClient({
   } = useStorefrontState();
 
   const [activeIndex, setActiveIndex] = React.useState(0);
+  const touchStartXRef = React.useRef<number | null>(null);
   const cardPayload = React.useMemo(() => detailToCardData(product), [product]);
+
+  const goPrevImage = React.useCallback(() => {
+    if (product.images.length <= 1) return;
+    setActiveIndex((prev) =>
+      prev === 0 ? product.images.length - 1 : prev - 1
+    );
+  }, [product.images.length]);
+
+  const goNextImage = React.useCallback(() => {
+    if (product.images.length <= 1) return;
+    setActiveIndex((prev) =>
+      prev === product.images.length - 1 ? 0 : prev + 1
+    );
+  }, [product.images.length]);
+
+  const handleGalleryTouchStart = (e: React.TouchEvent) => {
+    touchStartXRef.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleGalleryTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartXRef.current === null || product.images.length <= 1) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
+    const delta = endX - touchStartXRef.current;
+    touchStartXRef.current = null;
+    if (Math.abs(delta) > 40) {
+      if (delta < 0) goNextImage();
+      else goPrevImage();
+    }
+  };
 
   const saved = isWishlisted(product.id);
   const comparing = isComparing(product.id);
@@ -130,132 +160,137 @@ export function ProductDetailClient({
   const activeImage = product.images[activeIndex] ?? null;
 
   return (
-    <div className="mx-auto max-w-[1360px] space-y-12 px-4 py-6 sm:py-10 lg:px-6">
-      {/* Breadcrumb */}
-      <nav
-        aria-label="Breadcrumb"
-        className="flex flex-wrap items-center gap-1.5 text-xs text-ink-secondary"
-      >
-        <Link href="/" className="hover:text-brand-primary">
-          Home
-        </Link>
-        <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-        <Link href="/products" className="hover:text-brand-primary">
-          Appliances
-        </Link>
-        <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-        <Link
-          href={`/categories/${product.categorySlug}`}
-          className="hover:text-brand-primary"
+    <>
+      <div className="mx-auto max-w-[1360px] space-y-8 px-3.5 py-4 pb-20 sm:space-y-12 sm:px-4 sm:py-10 sm:pb-10 lg:px-6">
+        {/* Breadcrumb */}
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-center gap-1 overflow-x-auto whitespace-nowrap text-xs text-ink-secondary no-scrollbar"
         >
-          {product.categoryName}
-        </Link>
-        {product.subcategoryName && product.subcategorySlug && (
-          <>
-            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-            <Link
-              href={`/categories/${product.categorySlug}?sub=${encodeURIComponent(product.subcategorySlug)}`}
-              className="hover:text-brand-primary"
-            >
-              {product.subcategoryName}
-            </Link>
-          </>
-        )}
-        <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-        <span className="truncate font-semibold text-ink-primary">
-          {product.name}
-        </span>
-      </nav>
-
-      {/* Main Split: Gallery Left | Purchase & Info Right */}
-      <div className="grid gap-8 lg:grid-cols-12 lg:gap-12">
-        {/* Image Gallery */}
-        <div className="space-y-3 lg:col-span-6">
-          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-token-lg border border-line bg-product-stage">
-            {discountPercent > 0 && (
-              <Badge
-                variant="success"
-                className="absolute top-3.5 left-3.5 z-10 px-3 py-1 text-xs"
+          <Link href="/" className="shrink-0 hover:text-brand-primary">
+            Home
+          </Link>
+          <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <Link href="/products" className="shrink-0 hover:text-brand-primary">
+            Appliances
+          </Link>
+          <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <Link
+            href={`/categories/${product.categorySlug}`}
+            className="shrink-0 hover:text-brand-primary"
+          >
+            {product.categoryName}
+          </Link>
+          {product.subcategoryName && product.subcategorySlug && (
+            <>
+              <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <Link
+                href={`/categories/${product.categorySlug}?sub=${encodeURIComponent(product.subcategorySlug)}`}
+                className="shrink-0 hover:text-brand-primary"
               >
-                {discountPercent}% OFF
-              </Badge>
-            )}
+                {product.subcategoryName}
+              </Link>
+            </>
+          )}
+          <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span className="truncate font-semibold text-ink-primary">
+            {product.name}
+          </span>
+        </nav>
 
-            {activeImage ? (
-              <Image
-                src={activeImage.url}
-                alt={activeImage.altText}
-                fill
-                priority
-                sizes="(max-width: 1024px) 100vw, 48vw"
-                className="object-contain p-4"
-              />
-            ) : (
-              <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-slate-400">
-                <ImageIcon className="h-12 w-12" aria-hidden="true" />
-                <span className="text-xs font-medium text-slate-500">
-                  No product image uploaded
+        {/* Main Split: Gallery Left | Purchase & Info Right */}
+        <div className="grid gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-12">
+          {/* Touch-Swipeable Image Gallery */}
+          <div className="min-w-0 space-y-3 lg:col-span-6">
+            <div
+              onTouchStart={handleGalleryTouchStart}
+              onTouchEnd={handleGalleryTouchEnd}
+              className="relative aspect-square w-full touch-pan-y overflow-hidden rounded-token-lg border border-line bg-product-stage sm:aspect-[4/3]"
+            >
+              {discountPercent > 0 && (
+                <Badge
+                  variant="success"
+                  className="absolute top-3 left-3 z-10 px-2.5 py-1 text-xs"
+                >
+                  {discountPercent}% OFF
+                </Badge>
+              )}
+
+              {product.images.length > 1 && (
+                <span className="price-numeric absolute top-3 right-3 z-10 rounded-full bg-slate-900/75 px-2.5 py-1 text-[11px] font-semibold text-white">
+                  {activeIndex + 1} / {product.images.length}
                 </span>
-              </div>
-            )}
+              )}
+
+              {activeImage ? (
+                <Image
+                  src={activeImage.url}
+                  alt={activeImage.altText}
+                  fill
+                  priority
+                  sizes="(max-width: 1024px) 100vw, 48vw"
+                  className="object-contain p-4"
+                />
+              ) : (
+                <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-subtle via-product-stage to-brand-primary/[0.06] px-4 text-center">
+                  <span className="inline-flex h-16 w-16 items-center justify-center rounded-2xl border border-brand-primary/15 bg-surface/90 text-brand-primary shadow-xs">
+                    <ImageIcon className="h-8 w-8" aria-hidden="true" />
+                  </span>
+                  <span className="text-xs font-semibold text-ink-secondary">
+                    {product.brandName} · {product.categoryName}
+                  </span>
+                </div>
+              )}
+
+              {product.images.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Previous image"
+                    onClick={goPrevImage}
+                    className="absolute top-1/2 left-2.5 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-surface/90 text-ink-primary shadow-sm active:scale-95 hover:bg-surface sm:left-3"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next image"
+                    onClick={goNextImage}
+                    className="absolute top-1/2 right-2.5 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-surface/90 text-ink-primary shadow-sm active:scale-95 hover:bg-surface sm:right-3"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
+                </>
+              )}
+            </div>
 
             {product.images.length > 1 && (
-              <>
-                <button
-                  type="button"
-                  aria-label="Previous image"
-                  onClick={() =>
-                    setActiveIndex((prev) =>
-                      prev === 0 ? product.images.length - 1 : prev - 1
-                    )
-                  }
-                  className="absolute top-1/2 left-3 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-surface/90 text-ink-primary shadow-sm hover:bg-surface"
-                >
-                  <ChevronLeft className="h-5 w-5" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Next image"
-                  onClick={() =>
-                    setActiveIndex((prev) =>
-                      prev === product.images.length - 1 ? 0 : prev + 1
-                    )
-                  }
-                  className="absolute top-1/2 right-3 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-surface/90 text-ink-primary shadow-sm hover:bg-surface"
-                >
-                  <ChevronRight className="h-5 w-5" />
-                </button>
-              </>
+              <div className="flex gap-2 overflow-x-auto overscroll-x-contain pb-1 no-scrollbar sm:gap-2.5">
+                {product.images.map((img, idx) => (
+                  <button
+                    key={img.id}
+                    type="button"
+                    onClick={() => setActiveIndex(idx)}
+                    aria-label={`View image ${idx + 1}`}
+                    className={cn(
+                      "relative h-16 w-20 shrink-0 overflow-hidden rounded-token-md border bg-product-stage transition-all sm:h-20 sm:w-24",
+                      idx === activeIndex
+                        ? "border-brand-primary ring-2 ring-brand-primary/30"
+                        : "border-line opacity-80 hover:opacity-100"
+                    )}
+                  >
+                    <Image
+                      src={img.url}
+                      alt={img.altText}
+                      fill
+                      sizes="96px"
+                      className="object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
             )}
           </div>
-
-          {product.images.length > 1 && (
-            <div className="flex gap-2.5 overflow-x-auto pb-1 no-scrollbar">
-              {product.images.map((img, idx) => (
-                <button
-                  key={img.id}
-                  type="button"
-                  onClick={() => setActiveIndex(idx)}
-                  aria-label={`View image ${idx + 1}`}
-                  className={cn(
-                    "relative h-20 w-24 shrink-0 overflow-hidden rounded-token-md border bg-product-stage transition-all",
-                    idx === activeIndex
-                      ? "border-brand-primary ring-2 ring-brand-primary/30"
-                      : "border-line opacity-80 hover:opacity-100"
-                  )}
-                >
-                  <Image
-                    src={img.url}
-                    alt={img.altText}
-                    fill
-                    sizes="96px"
-                    className="object-cover"
-                  />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
 
         {/* Product Summary & Actions */}
         <div className="space-y-6 lg:col-span-6">
@@ -344,14 +379,14 @@ export function ProductDetailClient({
             </div>
           </Card>
 
-          {/* Primary Actions */}
-          <div className="flex flex-wrap gap-3">
+          {/* Primary Actions: Structured mobile stack + balanced desktop row */}
+          <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:gap-3">
             <Button
               size="lg"
               variant="accent"
               disabled={!stockStatus.canAddToCart}
               onClick={() => addToCart(cardPayload)}
-              className="flex-1 sm:min-w-[200px]"
+              className="col-span-2 w-full sm:flex-1 sm:min-w-[200px]"
             >
               <ShoppingCart className="h-5 w-5" aria-hidden="true" />
               <span>{stockStatus.ctaLabel}</span>
@@ -362,6 +397,7 @@ export function ProductDetailClient({
               variant="outline"
               onClick={() => toggleWishlist(cardPayload)}
               aria-pressed={saved}
+              className="w-full sm:w-auto"
             >
               <Heart
                 className={cn(
@@ -378,6 +414,7 @@ export function ProductDetailClient({
               variant={comparing ? "primary" : "outline"}
               onClick={() => toggleCompare(cardPayload)}
               aria-pressed={comparing}
+              className="w-full sm:w-auto"
             >
               <Scale className="h-5 w-5" aria-hidden="true" />
               <span>{comparing ? "In Compare" : "Compare"}</span>
@@ -539,7 +576,7 @@ export function ProductDetailClient({
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {similarProducts.map((item) => (
               <ProductCard
                 key={item.id}
@@ -557,5 +594,35 @@ export function ProductDetailClient({
         </section>
       )}
     </div>
+
+      {/* Sticky Mobile Buy Bar — sits cleanly above MobileBottomNav */}
+      <div className="fixed inset-x-0 bottom-16 z-30 border-t border-line bg-surface px-3.5 py-2.5 shadow-[0_-4px_14px_rgba(15,23,42,0.08)] md:hidden">
+        <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="price-numeric truncate font-display text-lg font-bold leading-tight text-ink-primary">
+              {formatINR(product.sellingPrice)}
+            </p>
+            <p
+              className={cn(
+                "truncate text-[11px] font-semibold",
+                stockToneText
+              )}
+            >
+              {stockStatus.label}
+            </p>
+          </div>
+          <Button
+            size="default"
+            variant="accent"
+            disabled={!stockStatus.canAddToCart}
+            onClick={() => addToCart(cardPayload)}
+            className="shrink-0 px-5"
+          >
+            <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+            <span>{stockStatus.ctaLabel}</span>
+          </Button>
+        </div>
+      </div>
+    </>
   );
 }

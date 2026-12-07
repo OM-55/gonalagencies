@@ -34,14 +34,14 @@ export default function CartPage() {
   } = useStorefrontState();
 
   return (
-    <div className="mx-auto max-w-[1360px] space-y-8 px-4 py-8 sm:py-10 lg:px-6">
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-5">
+    <div className="mx-auto max-w-[1360px] space-y-6 px-3.5 py-5 sm:space-y-8 sm:px-4 sm:py-10 lg:px-6">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-4 sm:pb-5">
         <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-primary">
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-brand-primary sm:text-xs">
             Shopping Cart
           </p>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="font-display text-3xl font-bold text-ink-primary">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-display text-2xl font-bold text-ink-primary sm:text-3xl">
               Your Cart ({cartCount})
             </h1>
             {customer && (
@@ -92,39 +92,39 @@ export default function CartPage() {
           </Button>
         </Card>
       ) : (
-        <div className="grid gap-8 lg:grid-cols-12">
-          <div className="space-y-4 lg:col-span-8">
+        <div className="grid gap-6 sm:gap-8 lg:grid-cols-12">
+          <div className="space-y-3 sm:space-y-4 lg:col-span-8">
             {cartItems.map(({ product, quantity }) => (
-              <Card key={product.id} className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
-                <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-token-md bg-product-stage">
+              <Card key={product.id} className="flex gap-3 p-3.5 sm:items-center sm:gap-4 sm:p-4">
+                <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-token-md bg-product-stage sm:h-28 sm:w-28">
                   {product.imageUrl ? (
                     <Image
                       src={product.imageUrl}
                       alt={product.title}
                       fill
-                      sizes="112px"
+                      sizes="(max-width: 640px) 80px, 112px"
                       className="object-cover"
                     />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center text-slate-400">
-                      <ImageIcon className="h-7 w-7" />
+                      <ImageIcon className="h-6 w-6 sm:h-7 sm:w-7" />
                     </div>
                   )}
                 </div>
 
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-brand-primary">
+                <div className="min-w-0 flex-1 space-y-1 sm:space-y-1.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-primary sm:text-xs">
                     {product.brandName}
                   </p>
-                  <h2 className="font-display text-base font-bold text-ink-primary">
+                  <h2 className="line-clamp-2 font-display text-sm font-bold text-ink-primary sm:text-base">
                     {product.title}
                   </h2>
-                  <p className="price-numeric text-base font-bold text-ink-primary">
+                  <p className="price-numeric text-sm font-bold text-ink-primary sm:text-base">
                     {product.offerPrice !== null
                       ? formatINR(product.offerPrice)
                       : "In-Store Pricing"}
                   </p>
-                  <div className="flex flex-wrap items-center gap-3 pt-2">
+                  <div className="flex flex-wrap items-center gap-2 pt-1.5 sm:gap-3 sm:pt-2">
                     <div className="inline-flex items-center rounded-token-md border border-line bg-canvas">
                       <button
                         type="button"
@@ -132,11 +132,11 @@ export default function CartPage() {
                         onClick={() =>
                           updateCartQuantity(product.id, quantity - 1)
                         }
-                        className="inline-flex h-10 w-10 items-center justify-center hover:bg-subtle"
+                        className="inline-flex h-9 w-9 items-center justify-center hover:bg-subtle sm:h-10 sm:w-10"
                       >
-                        <Minus className="h-4 w-4" />
+                        <Minus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                       </button>
-                      <span className="price-numeric px-3 text-sm font-bold">
+                      <span className="price-numeric px-2.5 text-sm font-bold sm:px-3">
                         {quantity}
                       </span>
                       <button
@@ -145,9 +145,9 @@ export default function CartPage() {
                         onClick={() =>
                           updateCartQuantity(product.id, quantity + 1)
                         }
-                        className="inline-flex h-10 w-10 items-center justify-center hover:bg-subtle"
+                        className="inline-flex h-9 w-9 items-center justify-center hover:bg-subtle sm:h-10 sm:w-10"
                       >
-                        <Plus className="h-4 w-4" />
+                        <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                       </button>
                     </div>
 
@@ -160,18 +160,20 @@ export default function CartPage() {
                         }
                         removeFromCart(product.id);
                       }}
+                      className="min-h-[36px] px-2.5 text-xs"
                     >
-                      <Heart className="h-4 w-4" aria-hidden="true" />
-                      <span>Move to Wishlist</span>
+                      <Heart className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span className="hidden sm:inline">Move to Wishlist</span>
+                      <span className="sm:hidden">Save</span>
                     </Button>
 
                     <Button
                       size="sm"
                       variant="ghost"
                       onClick={() => removeFromCart(product.id)}
-                      className="text-status-danger hover:bg-status-danger-bg"
+                      className="min-h-[36px] px-2.5 text-xs text-status-danger hover:bg-status-danger-bg"
                     >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Remove</span>
                     </Button>
                   </div>
