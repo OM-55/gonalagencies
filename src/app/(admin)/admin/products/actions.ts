@@ -37,6 +37,12 @@ const productSchema = z
     subcategoryId: z.string().uuid().optional().nullable(),
     sellingPrice: z.coerce.number().min(0, "Selling price cannot be negative."),
     mrp: z.coerce.number().min(0, "MRP cannot be negative."),
+    costPrice: z
+      .union([z.literal(""), z.null(), z.coerce.number().min(0, "Cost price cannot be negative.")])
+      .optional()
+      .transform((v) =>
+        v === "" || v === null || v === undefined ? null : Number(v)
+      ),
     stockQty: z.coerce.number().int().min(0, "Stock cannot be negative.").default(0),
     lowStockThreshold: z.coerce
       .number()
@@ -138,6 +144,7 @@ export async function upsertProductAction(
       subcategoryId: subcategoryIdRaw,
       sellingPrice: formData.get("sellingPrice"),
       mrp: formData.get("mrp"),
+      costPrice: formData.get("costPrice")?.toString().trim() ?? "",
       stockQty: formData.get("stockQty") ?? 0,
       lowStockThreshold: formData.get("lowStockThreshold") ?? 3,
       shortDescription: formData.get("shortDescription")?.toString() || null,
@@ -191,6 +198,7 @@ export async function upsertProductAction(
       subcategory_id: parsed.data.subcategoryId,
       selling_price: parsed.data.sellingPrice,
       mrp: parsed.data.mrp,
+      cost_price: parsed.data.costPrice,
       short_description: parsed.data.shortDescription || null,
       description: parsed.data.description || null,
       warranty_summary: parsed.data.warrantySummary || null,

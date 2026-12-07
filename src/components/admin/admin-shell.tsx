@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  BarChart3,
   Bell,
   Boxes,
   ExternalLink,
@@ -34,10 +35,18 @@ interface NavItem {
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   status?: "ready" | "upcoming";
+  roles?: readonly AdminRole[];
 }
 
 const ADMIN_NAV_ITEMS: readonly NavItem[] = [
   { label: "Overview", href: "/admin", icon: LayoutDashboard, status: "ready" },
+  {
+    label: "Analytics & BI",
+    href: "/admin/analytics",
+    icon: BarChart3,
+    status: "ready",
+    roles: ["owner", "manager"],
+  },
   { label: "Orders", href: "/admin/orders", icon: ShoppingBag, status: "ready" },
   { label: "Notifications", href: "/admin/notifications", icon: Bell, status: "ready" },
   { label: "Delivery & Pickup", href: "/admin/delivery", icon: Truck, status: "ready" },
@@ -52,6 +61,7 @@ const ADMIN_NAV_ITEMS: readonly NavItem[] = [
 
 const WARM_PREFETCH_ROUTES = [
   "/admin",
+  "/admin/analytics",
   "/admin/orders",
   "/admin/notifications",
   "/admin/delivery",
@@ -65,6 +75,7 @@ const WARM_PREFETCH_ROUTES = [
 
 const ROUTE_TITLES: Record<string, string> = {
   "/admin": "Admin Overview",
+  "/admin/analytics": "Analytics & Business Intelligence",
   "/admin/orders": "Orders & Fulfillment",
   "/admin/notifications": "Notifications & Alerts",
   "/admin/delivery": "Delivery & Pickup",
@@ -80,21 +91,26 @@ const ROUTE_TITLES: Record<string, string> = {
 function SidebarLinks({
   pathname,
   pendingHref,
+  primaryRole,
   unreadAlertCount,
   onSelectHref,
   onPrefetchHref,
 }: {
   pathname: string;
   pendingHref: string | null;
+  primaryRole: AdminRole;
   unreadAlertCount: number;
   onSelectHref: (href: string) => void;
   onPrefetchHref: (href: string) => void;
 }) {
   const effectivePath = pendingHref ?? pathname;
+  const visibleItems = ADMIN_NAV_ITEMS.filter(
+    (item) => !item.roles || item.roles.includes(primaryRole)
+  );
 
   return (
     <nav aria-label="Admin navigation" className="space-y-1">
-      {ADMIN_NAV_ITEMS.map((item) => {
+      {visibleItems.map((item) => {
         const Icon = item.icon;
         const isPlanned = item.status === "upcoming";
         const isActive =
@@ -232,7 +248,7 @@ export function AdminShell({
 
   return (
     <div className="admin-theme flex min-h-dvh bg-canvas text-ink-primary">
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-line bg-surface lg:flex">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-line bg-surface print:hidden lg:flex">
         <div className="flex h-16 items-center justify-between border-b border-line px-5">
           <Link href="/admin" prefetch={true} className="flex items-center gap-2.5">
             <span className="inline-flex h-8 w-8 items-center justify-center rounded-token-sm bg-brand-primary font-display text-sm font-bold text-brand-primary-fg">
@@ -253,6 +269,7 @@ export function AdminShell({
           <SidebarLinks
             pathname={pathname}
             pendingHref={pendingHref}
+            primaryRole={primaryRole}
             unreadAlertCount={unreadAlertCount}
             onSelectHref={handleSelectHref}
             onPrefetchHref={handlePrefetchHref}
@@ -289,7 +306,7 @@ export function AdminShell({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-line bg-surface px-3.5 sm:gap-3 lg:px-6">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-line bg-surface px-3.5 print:hidden sm:gap-3 lg:px-6">
           <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
@@ -309,6 +326,7 @@ export function AdminShell({
                   <SidebarLinks
                     pathname={pathname}
                     pendingHref={pendingHref}
+                    primaryRole={primaryRole}
                     unreadAlertCount={unreadAlertCount}
                     onSelectHref={handleSelectHref}
                     onPrefetchHref={handlePrefetchHref}

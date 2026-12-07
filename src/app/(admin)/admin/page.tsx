@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowRight,
+  BarChart3,
   Bell,
   Boxes,
   FolderTree,
@@ -279,6 +280,14 @@ export default function AdminOverviewPage() {
       {/* Active Admin Modules */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {[
+          {
+            title: "Analytics & BI",
+            description:
+              "Sales trends, order funnel, product & brand performance, inventory valuation, customer insights, financial ledger, and CSV/Excel/Print exports.",
+            href: "/admin/analytics",
+            cta: "Open Analytics",
+            icon: BarChart3,
+          },
           {
             title: "Orders & Fulfillment",
             description:

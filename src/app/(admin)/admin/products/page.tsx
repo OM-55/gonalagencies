@@ -28,7 +28,7 @@ export default async function AdminProductsPage() {
       .from("products")
       .select(
         `id, name, slug, brand_id, brand_name_snapshot, model_number, sku,
-         category_id, subcategory_id, selling_price, mrp, short_description,
+         category_id, subcategory_id, selling_price, mrp, cost_price, short_description,
          description, warranty_summary, delivery_info, installation_info,
          delivery_scope, custom_delivery_fee, pickup_eligible,
          status, is_featured, is_bestseller, is_new_arrival, is_clearance,
@@ -97,6 +97,10 @@ export default async function AdminProductsPage() {
       subcategory_id: p.subcategory_id,
       selling_price: Number(p.selling_price),
       mrp: Number(p.mrp),
+      cost_price:
+        p.cost_price !== null && p.cost_price !== undefined
+          ? Number(p.cost_price)
+          : null,
       stock_qty: invRel?.stock_qty ?? 0,
       low_stock_threshold: invRel?.low_stock_threshold ?? 3,
       short_description: p.short_description,

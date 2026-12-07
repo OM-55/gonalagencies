@@ -58,6 +58,7 @@ export interface AdminProductRow {
   subcategory_id: string | null;
   selling_price: number;
   mrp: number;
+  cost_price: number | null;
   stock_qty: number;
   low_stock_threshold: number;
   short_description: string | null;
@@ -431,6 +432,28 @@ export function ProductsManager({
                     required
                     defaultValue={editing?.stock_qty ?? 0}
                   />
+                </div>
+                <div className="space-y-1.5 sm:col-span-3">
+                  <label className="text-sm font-semibold text-ink-primary">
+                    Purchase / Cost Price (₹) — Optional (Internal BI Only)
+                  </label>
+                  <Input
+                    name="costPrice"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    defaultValue={
+                      editing?.cost_price !== null &&
+                      editing?.cost_price !== undefined
+                        ? String(editing.cost_price)
+                        : ""
+                    }
+                    placeholder="Leave blank if not tracked — never shown to customers"
+                  />
+                  <p className="text-xs text-ink-secondary">
+                    Used strictly inside Owner/Manager Analytics for Cost-Based
+                    Inventory Valuation and Estimated Gross Margin.
+                  </p>
                 </div>
               </div>
 
