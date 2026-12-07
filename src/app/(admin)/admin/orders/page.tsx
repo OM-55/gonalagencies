@@ -25,14 +25,16 @@ export default async function AdminOrdersPage({
 }: {
   searchParams: Promise<{ status?: string; payment?: string; q?: string }>;
 }) {
-  await requireAdminSession(["owner", "manager", "staff"]);
   const params = await searchParams;
 
-  const orders = await getAdminOrders({
-    status: params.status,
-    paymentStatus: params.payment,
-    q: params.q,
-  });
+  const [, orders] = await Promise.all([
+    requireAdminSession(["owner", "manager", "staff"]),
+    getAdminOrders({
+      status: params.status,
+      paymentStatus: params.payment,
+      q: params.q,
+    }),
+  ]);
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">

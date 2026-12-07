@@ -12,11 +12,11 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminCategoriesPage() {
-  await requireAdminSession(["owner", "manager"]);
   const supabase = await createSupabaseServerClient();
 
-  const [{ data: categories }, { data: products }, { data: subcategories }] =
+  const [, { data: categories }, { data: products }, { data: subcategories }] =
     await Promise.all([
+      requireAdminSession(["owner", "manager"]),
       supabase
         .from("categories")
         .select(

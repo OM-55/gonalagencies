@@ -1,7 +1,8 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
+import { CATALOG_CACHE_TAGS } from "@/lib/catalog/server";
 import {
   assertAdminActionRole,
   recordAuditLog,
@@ -137,6 +138,7 @@ export async function updateAdminOrderStatusAction(
     },
   });
 
+  revalidateTag(CATALOG_CACHE_TAGS.products);
   revalidatePath("/admin");
   revalidatePath("/admin/orders");
   revalidatePath(`/admin/orders/${parsed.data.orderId}`);

@@ -13,16 +13,17 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminProductsPage() {
-  await requireAdminSession(["owner", "manager"]);
   const supabase = await createSupabaseServerClient();
 
   const [
+    ,
     { data: products },
     { data: categories },
     { data: subcategories },
     { data: brands },
     { data: movements },
   ] = await Promise.all([
+    requireAdminSession(["owner", "manager"]),
     supabase
       .from("products")
       .select(

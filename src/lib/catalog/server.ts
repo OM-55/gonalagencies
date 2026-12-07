@@ -171,7 +171,7 @@ const fetchPublicCategoriesCached = unstable_cache(
     }
   },
   ["gonal-public-categories"],
-  { tags: [CATALOG_CACHE_TAGS.categories], revalidate: 120 }
+  { tags: [CATALOG_CACHE_TAGS.categories], revalidate: 300 }
 );
 
 export async function getPublicCategories(): Promise<CategoryNavItem[]> {
@@ -212,7 +212,7 @@ const fetchPublicBrandsCached = unstable_cache(
     }
   },
   ["gonal-public-brands"],
-  { tags: [CATALOG_CACHE_TAGS.brands], revalidate: 120 }
+  { tags: [CATALOG_CACHE_TAGS.brands], revalidate: 300 }
 );
 
 export async function getPublicBrands(): Promise<BrandShowcaseItem[]> {
@@ -487,7 +487,7 @@ const fetchPublishedProductsCached = unstable_cache(
     }
   },
   ["gonal-published-products"],
-  { tags: [CATALOG_CACHE_TAGS.products], revalidate: 60 }
+  { tags: [CATALOG_CACHE_TAGS.products], revalidate: 300 }
 );
 
 export async function getPublishedProducts(): Promise<
@@ -513,7 +513,7 @@ const fetchPublishedProductBySlugCached = unstable_cache(
     return mapProductRowToDetail(data as RawProductRow);
   },
   ["gonal-published-product-by-slug"],
-  { tags: [CATALOG_CACHE_TAGS.products], revalidate: 60 }
+  { tags: [CATALOG_CACHE_TAGS.products], revalidate: 300 }
 );
 
 export const getPublishedProductBySlug = cache(

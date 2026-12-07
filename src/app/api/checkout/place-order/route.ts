@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
+import { CATALOG_CACHE_TAGS } from "@/lib/catalog/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/admin";
@@ -304,6 +305,7 @@ export async function POST(request: NextRequest) {
       customerPhone: address.phone,
     });
 
+    revalidateTag(CATALOG_CACHE_TAGS.products);
     revalidatePath("/cart");
     revalidatePath("/account");
     revalidatePath("/account/orders");
@@ -436,6 +438,7 @@ export async function POST(request: NextRequest) {
     customerPhone: normalizedPhone,
   });
 
+  revalidateTag(CATALOG_CACHE_TAGS.products);
   revalidatePath("/admin");
   revalidatePath("/admin/orders");
   revalidatePath("/products");
