@@ -19,7 +19,6 @@ export interface NotificationOptOutRecord {
   channel: "whatsapp" | "email";
   contactMasked: string;
   source: string;
-  reason: string | null;
   createdAt: string;
 }
 
@@ -162,7 +161,7 @@ export async function getAdminNotificationsData(): Promise<AdminNotificationsPag
       .limit(50),
     service
       .from("notification_opt_outs")
-      .select("id, channel, contact_masked, source, reason, created_at")
+      .select("id, channel, contact_masked, source, created_at")
       .order("created_at", { ascending: false })
       .limit(50),
   ]);
@@ -253,7 +252,6 @@ export async function getAdminNotificationsData(): Promise<AdminNotificationsPag
       channel: o.channel === "email" ? "email" : "whatsapp",
       contactMasked: o.contact_masked,
       source: o.source,
-      reason: o.reason ?? null,
       createdAt: o.created_at,
     })
   );

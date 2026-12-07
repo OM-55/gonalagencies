@@ -59,7 +59,7 @@ const templateSchema = z.object({
       "WhatsApp template name must use lowercase letters, numbers, and underscores only."
     ),
   waLanguageCode: z.string().trim().min(2).max(12),
-  waApprovalStatus: z.enum(["draft", "pending_meta", "approved", "rejected"]),
+  waApprovalStatus: z.enum(["draft", "pending_meta_approval", "approved"]),
   waPreviewBody: z.string().trim().min(5).max(1500),
 });
 
@@ -264,7 +264,7 @@ export async function saveNotificationTemplateAction(
       effectiveApprovalStatus === "approved" &&
       existing?.wa_approval_status === "approved"
     ) {
-      effectiveApprovalStatus = "pending_meta";
+      effectiveApprovalStatus = "pending_meta_approval";
     }
 
     // In Sandbox-only environments (Meta not configured), prevent marking Meta-approved prematurely

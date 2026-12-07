@@ -155,8 +155,7 @@ export async function updateCustomerProfileAction(
             channel: "whatsapp",
             contact_hash: waHash,
             contact_masked: maskIndianPhone(waE164),
-            source: "account_preference",
-            reason: "Customer turned off WhatsApp updates in Account",
+            source: "account",
           },
           { onConflict: "channel,contact_hash" }
         );
@@ -178,8 +177,7 @@ export async function updateCustomerProfileAction(
             channel: "email",
             contact_hash: emHash,
             contact_masked: maskEmailAddress(cleanEmail),
-            source: "account_preference",
-            reason: "Customer turned off Email updates in Account",
+            source: "account",
           },
           { onConflict: "channel,contact_hash" }
         );

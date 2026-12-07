@@ -172,8 +172,7 @@ export async function POST(
               channel: "whatsapp",
               contact_hash: contactHash,
               contact_masked: maskIndianPhone(e164),
-              source: "whatsapp_stop_webhook",
-              reason: "Customer replied STOP on WhatsApp",
+              source: "whatsapp_stop",
             },
             { onConflict: "channel,contact_hash" }
           );

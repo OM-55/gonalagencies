@@ -1382,7 +1382,7 @@ export function NotificationsManagerClient({
                             </span>
                           </div>
                           <p className="mt-0.5 text-[11px] text-ink-secondary">
-                            {o.reason || o.source}
+                            Source: {o.source.replaceAll("_", " ")}
                           </p>
                         </div>
                         {canManage && (
