@@ -45,8 +45,15 @@ export async function GET(request: NextRequest) {
     inStock: p.inStock,
   }));
 
-  return NextResponse.json({
-    products: matchedProducts,
-    categories: matchedCategories,
-  });
+  return NextResponse.json(
+    {
+      products: matchedProducts,
+      categories: matchedCategories,
+    },
+    {
+      headers: {
+        "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60",
+      },
+    }
+  );
 }

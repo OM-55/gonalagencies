@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -20,9 +21,59 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-export default async function AdminOverviewPage() {
+async function AdminMetricsStrip() {
   const metrics = await getAdminCatalogMetrics();
 
+  return (
+    <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-7">
+      {[
+        { label: "Total Orders", value: metrics.ordersCount },
+        { label: "Published Products", value: metrics.publishedProductsCount },
+        { label: "Draft Products", value: metrics.draftProductsCount },
+        { label: "Categories", value: metrics.categoriesCount },
+        { label: "Subcategories", value: metrics.subcategoriesCount },
+        { label: "Brands", value: metrics.brandsCount },
+        {
+          label: "Low Stock",
+          value: metrics.lowStockCount,
+          warn: metrics.lowStockCount > 0,
+        },
+      ].map((stat) => (
+        <Card key={stat.label} className="p-4">
+          <p className="text-xs font-medium text-ink-secondary">{stat.label}</p>
+          <p className="price-numeric mt-1 flex items-center gap-1.5 font-display text-2xl font-bold text-ink-primary">
+            <span>{stat.value}</span>
+            {stat.warn && (
+              <AlertTriangle
+                className="h-4 w-4 text-status-warning"
+                aria-hidden="true"
+              />
+            )}
+          </p>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+function AdminMetricsSkeleton() {
+  return (
+    <div
+      className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-7"
+      aria-busy="true"
+      aria-label="Loading live store metrics"
+    >
+      {Array.from({ length: 7 }).map((_, i) => (
+        <Card key={i} className="space-y-2 p-4">
+          <div className="h-3 w-20 animate-pulse rounded bg-subtle" />
+          <div className="h-7 w-12 animate-pulse rounded bg-subtle" />
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+export default function AdminOverviewPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="space-y-1">
@@ -35,33 +86,10 @@ export default async function AdminOverviewPage() {
         </p>
       </div>
 
-      {/* Live Metrics Strip */}
-      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-7">
-        {[
-          { label: "Total Orders", value: metrics.ordersCount },
-          { label: "Published Products", value: metrics.publishedProductsCount },
-          { label: "Draft Products", value: metrics.draftProductsCount },
-          { label: "Categories", value: metrics.categoriesCount },
-          { label: "Subcategories", value: metrics.subcategoriesCount },
-          { label: "Brands", value: metrics.brandsCount },
-          { label: "Low Stock", value: metrics.lowStockCount, warn: metrics.lowStockCount > 0 },
-        ].map((stat) => (
-          <Card key={stat.label} className="p-4">
-            <p className="text-xs font-medium text-ink-secondary">
-              {stat.label}
-            </p>
-            <p className="price-numeric mt-1 flex items-center gap-1.5 font-display text-2xl font-bold text-ink-primary">
-              <span>{stat.value}</span>
-              {stat.warn && (
-                <AlertTriangle
-                  className="h-4 w-4 text-status-warning"
-                  aria-hidden="true"
-                />
-              )}
-            </p>
-          </Card>
-        ))}
-      </div>
+      {/* Live Metrics Strip — streamed independently so Control Room renders immediately */}
+      <Suspense fallback={<AdminMetricsSkeleton />}>
+        <AdminMetricsStrip />
+      </Suspense>
 
       {/* Active Admin Modules */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -129,8 +157,12 @@ export default async function AdminOverviewPage() {
                 <CardDescription>{mod.description}</CardDescription>
               </CardHeader>
               <CardContent>
-                <Button asChild variant="outline" className="w-full justify-between">
-                  <Link href={mod.href}>
+                <Button
+                  asChild
+                  variant="outline"
+                  className="w-full justify-between"
+                >
+                  <Link href={mod.href} prefetch={true}>
                     <span>{mod.cta}</span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Link>

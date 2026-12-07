@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
 import {
@@ -496,23 +497,32 @@ export async function getPublishedProducts(): Promise<
   return fetchPublishedProductsCached();
 }
 
-export async function getPublishedProductBySlug(
-  slug: string
-): Promise<ProductDetailData | null> {
-  if (!isSupabaseConfigured()) return null;
-  const client = createPublicCatalogClient();
-  if (!client) return null;
+const fetchPublishedProductBySlugCached = unstable_cache(
+  async (slug: string): Promise<ProductDetailData | null> => {
+    const client = createPublicCatalogClient();
+    if (!client) return null;
 
-  const { data, error } = await client
-    .from("products")
-    .select(PRODUCT_DETAIL_SELECT)
-    .eq("status", "published")
-    .eq("slug", slug)
-    .maybeSingle();
+    const { data, error } = await client
+      .from("products")
+      .select(PRODUCT_DETAIL_SELECT)
+      .eq("status", "published")
+      .eq("slug", slug)
+      .maybeSingle();
 
-  if (error || !data) return null;
-  return mapProductRowToDetail(data as RawProductRow);
-}
+    if (error || !data) return null;
+    return mapProductRowToDetail(data as RawProductRow);
+  },
+  ["gonal-published-product-by-slug"],
+  { tags: [CATALOG_CACHE_TAGS.products], revalidate: 60 }
+);
+
+export const getPublishedProductBySlug = cache(
+  async (slug: string): Promise<ProductDetailData | null> => {
+    const cleanSlug = slug.trim();
+    if (!cleanSlug || !isSupabaseConfigured()) return null;
+    return fetchPublishedProductBySlugCached(cleanSlug);
+  }
+);
 
 export async function getSimilarPublishedProducts(
   productId: string,
@@ -743,25 +753,24 @@ export async function getAdminCatalogMetrics() {
     { count: categoriesCount },
     { count: subcategoriesCount },
     { count: brandsCount },
-    { count: publishedProductsCount },
-    { count: draftProductsCount },
+    { data: productStatuses },
     { data: lowStockRows },
     { count: ordersCount },
   ] = await Promise.all([
     supabase.from("categories").select("*", { count: "exact", head: true }),
     supabase.from("subcategories").select("*", { count: "exact", head: true }),
     supabase.from("brands").select("*", { count: "exact", head: true }),
-    supabase
-      .from("products")
-      .select("*", { count: "exact", head: true })
-      .eq("status", "published"),
-    supabase
-      .from("products")
-      .select("*", { count: "exact", head: true })
-      .eq("status", "draft"),
+    supabase.from("products").select("status"),
     supabase.from("inventory").select("stock_qty, low_stock_threshold"),
     supabase.from("orders").select("*", { count: "exact", head: true }),
   ]);
+
+  let publishedProductsCount = 0;
+  let draftProductsCount = 0;
+  for (const row of productStatuses ?? []) {
+    if (row.status === "published") publishedProductsCount += 1;
+    else if (row.status === "draft") draftProductsCount += 1;
+  }
 
   const lowStockCount = (lowStockRows ?? []).filter(
     (r) => r.stock_qty <= r.low_stock_threshold
@@ -771,8 +780,8 @@ export async function getAdminCatalogMetrics() {
     categoriesCount: categoriesCount ?? 0,
     subcategoriesCount: subcategoriesCount ?? 0,
     brandsCount: brandsCount ?? 0,
-    publishedProductsCount: publishedProductsCount ?? 0,
-    draftProductsCount: draftProductsCount ?? 0,
+    publishedProductsCount,
+    draftProductsCount,
     lowStockCount,
     ordersCount: ordersCount ?? 0,
   };

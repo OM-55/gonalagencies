@@ -1,9 +1,13 @@
 import "server-only";
 
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  createSupabaseServerClient,
+  hasSupabaseAuthCookieServer,
+} from "@/lib/supabase/server";
 
 export type AdminRole = "owner" | "manager" | "staff";
 export const ALL_ADMIN_ROLES: readonly AdminRole[] = [
@@ -52,20 +56,19 @@ function extractAdminRoles(rows: UserRoleRow[] | null): AdminRole[] {
   return Array.from(found).sort((a, b) => ROLE_PRIORITY[b] - ROLE_PRIORITY[a]);
 }
 
-/**
- * Verifies the current authenticated user directly against Supabase Auth (`getUser()`)
- * and resolves their RBAC roles from `public.user_roles` under the user's own RLS JWT.
- *
- * Accepts an optional already-authenticated server client & user (e.g. immediately
- * after `signInWithPassword` inside a Server Action, before outgoing Set-Cookie
- * headers have been round-tripped by the browser).
- */
-export async function getAdminSession(
+async function resolveAdminSession(
   existingClient?: SupabaseClient,
   authenticatedUser?: User
 ): Promise<AdminSession | null> {
   if (!isSupabaseConfigured()) {
     return null;
+  }
+
+  if (!existingClient && !authenticatedUser) {
+    const hasCookie = await hasSupabaseAuthCookieServer();
+    if (!hasCookie) {
+      return null;
+    }
   }
 
   const supabase = existingClient ?? (await createSupabaseServerClient());
@@ -138,6 +141,32 @@ export async function getAdminSession(
     roles,
     primaryRole: roles[0],
   };
+}
+
+/**
+ * Request-scoped deduplicated admin session lookup (eliminates duplicate
+ * `getUser()` + `user_roles` + `profiles` queries between AdminLayout and child pages).
+ */
+const getCachedAdminSession = cache(async (): Promise<AdminSession | null> => {
+  return resolveAdminSession();
+});
+
+/**
+ * Verifies the current authenticated user directly against Supabase Auth (`getUser()`)
+ * and resolves their RBAC roles from `public.user_roles` under the user's own RLS JWT.
+ *
+ * Accepts an optional already-authenticated server client & user (e.g. immediately
+ * after `signInWithPassword` inside a Server Action, before outgoing Set-Cookie
+ * headers have been round-tripped by the browser).
+ */
+export async function getAdminSession(
+  existingClient?: SupabaseClient,
+  authenticatedUser?: User
+): Promise<AdminSession | null> {
+  if (!existingClient && !authenticatedUser) {
+    return getCachedAdminSession();
+  }
+  return resolveAdminSession(existingClient, authenticatedUser);
 }
 
 /**

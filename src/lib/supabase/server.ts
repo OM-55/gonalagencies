@@ -1,10 +1,15 @@
 import "server-only";
 
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { getSupabasePublicEnv } from "./env";
 
-export async function createSupabaseServerClient() {
+/**
+ * Request-scoped Supabase SSR client (deduplicated per React server render
+ * via `React.cache` to avoid repeated cookie reads and client initialization).
+ */
+export const createSupabaseServerClient = cache(async () => {
   const { url, anonKey } = getSupabasePublicEnv();
   const cookieStore = await cookies();
 
@@ -25,4 +30,14 @@ export async function createSupabaseServerClient() {
       },
     },
   });
+});
+
+/**
+ * Zero-network check for whether a Supabase auth cookie exists in the request.
+ */
+export async function hasSupabaseAuthCookieServer(): Promise<boolean> {
+  const cookieStore = await cookies();
+  return cookieStore
+    .getAll()
+    .some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
 }

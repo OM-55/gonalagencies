@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import {
   getPublishedProductBySlug,
-  getSimilarPublishedProducts,
+  getPublishedProducts,
 } from "@/lib/catalog/server";
 import { ProductDetailClient } from "@/components/storefront/product-detail-client";
 
@@ -31,17 +31,22 @@ export default async function ProductDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const product = await getPublishedProductBySlug(slug);
+
+  // Run cached PDP lookup and cached catalogue list in parallel (eliminates serial waterfall)
+  const [product, allProducts] = await Promise.all([
+    getPublishedProductBySlug(slug),
+    getPublishedProducts(),
+  ]);
 
   if (!product) {
     notFound();
   }
 
-  const similarProducts = await getSimilarPublishedProducts(
-    product.id,
-    product.categorySlug,
-    4
-  );
+  const similarProducts = allProducts
+    .filter(
+      (p) => p.id !== product.id && p.categorySlug === product.categorySlug
+    )
+    .slice(0, 4);
 
   return (
     <ProductDetailClient

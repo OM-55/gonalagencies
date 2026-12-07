@@ -1,10 +1,14 @@
 import "server-only";
 
+import { cache } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  createSupabaseServerClient,
+  hasSupabaseAuthCookieServer,
+} from "@/lib/supabase/server";
 
 export interface CustomerSession {
   userId: string;
@@ -72,16 +76,20 @@ export async function getPublicOrigin(): Promise<string> {
   return "http://localhost:3000";
 }
 
-/**
- * Resolves the currently signed-in customer session using Supabase Auth `getUser()`
- * and loads their profile under their own RLS JWT (`auth.uid() = id`).
- */
-export async function getCustomerSession(
+async function resolveCustomerSession(
   existingClient?: SupabaseClient,
   authenticatedUser?: User
 ): Promise<CustomerSession | null> {
   if (!isSupabaseConfigured()) {
     return null;
+  }
+
+  // Zero-network fast path for guest visitors with no Supabase auth cookie
+  if (!existingClient && !authenticatedUser) {
+    const hasCookie = await hasSupabaseAuthCookieServer();
+    if (!hasCookie) {
+      return null;
+    }
   }
 
   const supabase = existingClient ?? (await createSupabaseServerClient());
@@ -121,6 +129,28 @@ export async function getCustomerSession(
     phone: profile?.phone?.trim() || metaPhone?.trim() || null,
     emailVerified: Boolean(user.email_confirmed_at),
   };
+}
+
+/**
+ * Request-scoped deduplicated customer session lookup (prevents duplicate
+ * `getUser()` + `profiles` calls between StorefrontLayout and Account/Checkout pages).
+ */
+const getCachedCustomerSession = cache(
+  async (): Promise<CustomerSession | null> => resolveCustomerSession()
+);
+
+/**
+ * Resolves the currently signed-in customer session using Supabase Auth `getUser()`
+ * and loads their profile under their own RLS JWT (`auth.uid() = id`).
+ */
+export async function getCustomerSession(
+  existingClient?: SupabaseClient,
+  authenticatedUser?: User
+): Promise<CustomerSession | null> {
+  if (!existingClient && !authenticatedUser) {
+    return getCachedCustomerSession();
+  }
+  return resolveCustomerSession(existingClient, authenticatedUser);
 }
 
 /**

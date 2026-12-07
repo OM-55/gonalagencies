@@ -114,7 +114,7 @@ export function StorefrontHeader({
 
   React.useEffect(() => {
     const trimmed = query.trim();
-    if (!trimmed) {
+    if (trimmed.length < 2) {
       setSuggestedProducts([]);
       setSuggestedCategories([]);
       setIsSearching(false);
@@ -686,6 +686,7 @@ export function StorefrontHeader({
         <div className="mx-auto flex max-w-[1360px] items-center gap-1 px-6">
           <Link
             href="/products"
+            prefetch={true}
             className="inline-flex min-h-[44px] items-center gap-2 border-r border-line pr-4 text-sm font-semibold text-brand-primary hover:opacity-80"
           >
             <LayoutGrid className="h-4 w-4" aria-hidden="true" />

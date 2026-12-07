@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   ExternalLink,
   FolderTree,
@@ -12,6 +12,7 @@ import {
   Menu,
   Package,
   Palette,
+  RefreshCw,
   ShoppingBag,
   Store,
   Tag,
@@ -43,6 +44,15 @@ const ADMIN_NAV_ITEMS: readonly NavItem[] = [
   { label: "Branding & Homepage", href: "/admin", icon: Store, status: "upcoming" },
 ];
 
+const WARM_PREFETCH_ROUTES = [
+  "/admin",
+  "/admin/orders",
+  "/admin/products",
+  "/admin/categories",
+  "/admin/subcategories",
+  "/admin/brands",
+] as const;
+
 const ROUTE_TITLES: Record<string, string> = {
   "/admin": "Admin Overview",
   "/admin/orders": "Orders & Fulfillment",
@@ -55,11 +65,17 @@ const ROUTE_TITLES: Record<string, string> = {
 
 function SidebarLinks({
   pathname,
-  onNavigate,
+  pendingHref,
+  onSelectHref,
+  onPrefetchHref,
 }: {
   pathname: string;
-  onNavigate?: () => void;
+  pendingHref: string | null;
+  onSelectHref: (href: string) => void;
+  onPrefetchHref: (href: string) => void;
 }) {
+  const effectivePath = pendingHref ?? pathname;
+
   return (
     <nav aria-label="Admin navigation" className="space-y-1">
       {ADMIN_NAV_ITEMS.map((item) => {
@@ -68,8 +84,8 @@ function SidebarLinks({
         const isActive =
           !isPlanned &&
           (item.href === "/admin"
-            ? pathname === "/admin"
-            : pathname.startsWith(item.href));
+            ? effectivePath === "/admin"
+            : effectivePath.startsWith(item.href));
 
         if (isPlanned) {
           return (
@@ -83,7 +99,7 @@ function SidebarLinks({
                 <span className="truncate">{item.label}</span>
               </span>
               <Badge variant="subtle" className="px-1.5 text-[10px]">
-                M5–M6
+                Soon
               </Badge>
             </div>
           );
@@ -93,7 +109,10 @@ function SidebarLinks({
           <Link
             key={item.label}
             href={item.href}
-            onClick={onNavigate}
+            prefetch={true}
+            onMouseEnter={() => onPrefetchHref(item.href)}
+            onFocus={() => onPrefetchHref(item.href)}
+            onClick={() => onSelectHref(item.href)}
             className={cn(
               "flex min-h-[44px] items-center gap-2.5 rounded-token-md px-3 py-2 text-sm font-medium transition-colors",
               isActive
@@ -122,7 +141,56 @@ export function AdminShell({
   primaryRole: AdminRole;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [pendingHref, setPendingHref] = React.useState<string | null>(null);
+  const [isRefreshing, startRefreshTransition] = React.useTransition();
+  const prefetchedRef = React.useRef<Set<string>>(new Set());
+
+  // Clear optimistic pending highlight once pathname settles
+  React.useEffect(() => {
+    setPendingHref(null);
+  }, [pathname]);
+
+  // Background-warm core admin tabs once after initial hydration so switching
+  // between Overview, Orders, Products, Categories, Subcategories & Brands is near-instant.
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => {
+      for (const route of WARM_PREFETCH_ROUTES) {
+        if (route !== pathname && !prefetchedRef.current.has(route)) {
+          prefetchedRef.current.add(route);
+          router.prefetch(route);
+        }
+      }
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [pathname, router]);
+
+  const handlePrefetchHref = React.useCallback(
+    (href: string) => {
+      if (!prefetchedRef.current.has(href)) {
+        prefetchedRef.current.add(href);
+        router.prefetch(href);
+      }
+    },
+    [router]
+  );
+
+  const handleSelectHref = React.useCallback(
+    (href: string) => {
+      if (href !== pathname) {
+        setPendingHref(href);
+      }
+      setMobileOpen(false);
+    },
+    [pathname]
+  );
+
+  const handleManualRefresh = React.useCallback(() => {
+    startRefreshTransition(() => {
+      router.refresh();
+    });
+  }, [router]);
 
   const pageTitle =
     ROUTE_TITLES[pathname] ??
@@ -136,7 +204,7 @@ export function AdminShell({
     <div className="admin-theme flex min-h-dvh bg-canvas text-ink-primary">
       <aside className="hidden w-64 shrink-0 flex-col border-r border-line bg-surface lg:flex">
         <div className="flex h-16 items-center justify-between border-b border-line px-5">
-          <Link href="/admin" className="flex items-center gap-2.5">
+          <Link href="/admin" prefetch={true} className="flex items-center gap-2.5">
             <span className="inline-flex h-8 w-8 items-center justify-center rounded-token-sm bg-brand-primary font-display text-sm font-bold text-brand-primary-fg">
               {DEFAULT_STORE_BRAND_CONFIG.storeName.charAt(0)}
             </span>
@@ -152,7 +220,12 @@ export function AdminShell({
         </div>
 
         <div className="flex-1 overflow-y-auto p-3.5">
-          <SidebarLinks pathname={pathname} />
+          <SidebarLinks
+            pathname={pathname}
+            pendingHref={pendingHref}
+            onSelectHref={handleSelectHref}
+            onPrefetchHref={handlePrefetchHref}
+          />
         </div>
 
         <div className="space-y-3 border-t border-line p-3.5">
@@ -204,7 +277,9 @@ export function AdminShell({
                 <div className="flex h-full flex-col justify-between gap-6">
                   <SidebarLinks
                     pathname={pathname}
-                    onNavigate={() => setMobileOpen(false)}
+                    pendingHref={pendingHref}
+                    onSelectHref={handleSelectHref}
+                    onPrefetchHref={handlePrefetchHref}
                   />
                   <div className="space-y-2.5 border-t border-line pt-4">
                     <div className="flex items-center justify-between gap-2">
@@ -236,7 +311,23 @@ export function AdminShell({
             </span>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={handleManualRefresh}
+              disabled={isRefreshing}
+              aria-label="Refresh admin data"
+              title="Refresh live data"
+              className="px-2.5"
+            >
+              <RefreshCw
+                className={cn("h-4 w-4", isRefreshing && "animate-spin")}
+                aria-hidden="true"
+              />
+              <span className="hidden sm:inline">Refresh</span>
+            </Button>
             <ColorModeToggle />
             <Button asChild size="sm" variant="outline">
               <Link href="/">
