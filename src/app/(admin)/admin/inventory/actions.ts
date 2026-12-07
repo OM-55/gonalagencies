@@ -1,9 +1,11 @@
 "use server";
 
+import { after } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 import { assertAdminActionRole, recordAuditLog } from "@/lib/auth/admin";
 import { CATALOG_CACHE_TAGS } from "@/lib/catalog/server";
+import { checkAndEmitInventoryAlerts } from "@/lib/notifications/service";
 import { createSupabaseServiceClient } from "@/lib/supabase/admin";
 
 export interface InventoryActionResult {
@@ -134,6 +136,12 @@ export async function recordInStoreSaleAction(
     });
 
     revalidateInventoryViews();
+    revalidatePath("/admin/notifications");
+
+    const soldProductId = parsed.data.productId;
+    after(async () => {
+      await checkAndEmitInventoryAlerts([soldProductId]);
+    });
 
     return {
       ok: true,
@@ -227,6 +235,12 @@ export async function adjustInventoryAction(
     });
 
     revalidateInventoryViews();
+    revalidatePath("/admin/notifications");
+
+    const adjustedProductId = parsed.data.productId;
+    after(async () => {
+      await checkAndEmitInventoryAlerts([adjustedProductId]);
+    });
 
     return {
       ok: true,

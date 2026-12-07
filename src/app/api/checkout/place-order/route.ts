@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 import { CATALOG_CACHE_TAGS } from "@/lib/catalog/server";
@@ -17,6 +17,12 @@ import {
   readGuestOrderCookieEntries,
 } from "@/lib/checkout/guest-security";
 import { getEnabledPaymentAdapter } from "@/lib/payments/registry";
+import {
+  checkAndEmitInventoryAlerts,
+  dispatchCustomerOrderNotification,
+  emitAdminAlert,
+} from "@/lib/notifications/service";
+import { formatINR } from "@/lib/utils";
 
 const customerPlaceOrderSchema = z
   .object({
@@ -35,6 +41,8 @@ const customerPlaceOrderSchema = z
       .trim()
       .max(500, "Delivery notes must be 500 characters or fewer.")
       .optional(),
+    whatsappOptIn: z.boolean().optional(),
+    emailOptIn: z.boolean().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.fulfillmentType === "delivery" && !data.addressId) {
@@ -108,6 +116,8 @@ const guestPlaceOrderSchema = z
       .trim()
       .max(500, "Delivery notes must be 500 characters or fewer.")
       .optional(),
+    whatsappOptIn: z.boolean().optional(),
+    emailOptIn: z.boolean().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.fulfillmentType === "delivery") {
@@ -227,7 +237,7 @@ export async function POST(request: NextRequest) {
         : Promise.resolve({ data: null }),
       supabase
         .from("profiles")
-        .select("email, full_name, phone")
+        .select("email, full_name, phone, whatsapp_opt_in, email_opt_in")
         .eq("id", user.id)
         .maybeSingle(),
     ]);
@@ -371,6 +381,11 @@ export async function POST(request: NextRequest) {
           pincode: address!.pincode,
         };
 
+    const resolvedWhatsappOptIn =
+      parsed.data.whatsappOptIn ?? profile?.whatsapp_opt_in ?? true;
+    const resolvedEmailOptIn =
+      parsed.data.emailOptIn ?? profile?.email_opt_in ?? true;
+
     const { data: rpcData, error: rpcError } = await serviceClient.rpc(
       "create_order_atomic",
       {
@@ -387,6 +402,8 @@ export async function POST(request: NextRequest) {
         p_fulfillment_type: parsed.data.fulfillmentType,
         p_delivery_pricing_source: validation.delivery.pricingSource,
         p_delivery_zone_name: validation.delivery.zoneName,
+        p_whatsapp_opt_in: resolvedWhatsappOptIn,
+        p_email_opt_in: resolvedEmailOptIn,
       }
     );
 
@@ -423,7 +440,34 @@ export async function POST(request: NextRequest) {
     revalidatePath("/admin");
     revalidatePath("/admin/orders");
     revalidatePath("/admin/inventory");
+    revalidatePath("/admin/notifications");
     revalidatePath("/products");
+
+    if (!created.already_existed) {
+      const orderedProductIds = validation.items.map((item) => item.productId);
+      const orderId = created.order_id;
+      const orderNumber = created.order_number;
+      const orderTotal = Number(created.total_amount);
+      after(async () => {
+        await Promise.all([
+          dispatchCustomerOrderNotification({
+            orderId,
+            eventKey: "customer.order_placed",
+          }),
+          emitAdminAlert({
+            alertType: "admin.new_order",
+            idempotencyKey: `adm:new_order:${orderId}`,
+            severity: "info",
+            title: `New Order ${orderNumber} (${isPickup ? "Showroom Pickup" : "Delivery"})`,
+            message: `${customerName} placed an order for ${formatINR(orderTotal)}.`,
+            entityType: "order",
+            entityId: orderId,
+            actionHref: `/admin/orders/${orderId}`,
+          }),
+          checkAndEmitInventoryAlerts(orderedProductIds),
+        ]);
+      });
+    }
 
     return NextResponse.json({
       orderId: created.order_id,
@@ -552,6 +596,9 @@ export async function POST(request: NextRequest) {
     quantity: item.quantity,
   }));
 
+  const guestWhatsappOptIn = parsedGuest.data.whatsappOptIn ?? true;
+  const guestEmailOptIn = parsedGuest.data.emailOptIn ?? true;
+
   const { data: rpcData, error: rpcError } = await serviceClient.rpc(
     "create_guest_order_atomic",
     {
@@ -569,6 +616,8 @@ export async function POST(request: NextRequest) {
       p_fulfillment_type: parsedGuest.data.fulfillmentType,
       p_delivery_pricing_source: validation.delivery.pricingSource,
       p_delivery_zone_name: validation.delivery.zoneName,
+      p_whatsapp_opt_in: guestWhatsappOptIn,
+      p_email_opt_in: guestEmailOptIn,
     }
   );
 
@@ -602,7 +651,35 @@ export async function POST(request: NextRequest) {
   revalidatePath("/admin");
   revalidatePath("/admin/orders");
   revalidatePath("/admin/inventory");
+  revalidatePath("/admin/notifications");
   revalidatePath("/products");
+
+  if (!created.already_existed) {
+    const orderedProductIds = validation.items.map((item) => item.productId);
+    const orderId = created.order_id;
+    const orderNumber = created.order_number;
+    const orderTotal = Number(created.total_amount);
+    const guestName = parsedGuest.data.guest.fullName;
+    after(async () => {
+      await Promise.all([
+        dispatchCustomerOrderNotification({
+          orderId,
+          eventKey: "customer.order_placed",
+        }),
+        emitAdminAlert({
+          alertType: "admin.new_order",
+          idempotencyKey: `adm:new_order:${orderId}`,
+          severity: "info",
+          title: `New Guest Order ${orderNumber} (${isGuestPickup ? "Showroom Pickup" : "Delivery"})`,
+          message: `${guestName} placed a guest order for ${formatINR(orderTotal)}.`,
+          entityType: "order",
+          entityId: orderId,
+          actionHref: `/admin/orders/${orderId}`,
+        }),
+        checkAndEmitInventoryAlerts(orderedProductIds),
+      ]);
+    });
+  }
 
   const response = NextResponse.json({
     orderId: created.order_id,

@@ -1,9 +1,11 @@
 "use server";
 
+import { after } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 import { assertAdminActionRole, recordAuditLog } from "@/lib/auth/admin";
 import { CATALOG_CACHE_TAGS } from "@/lib/catalog/server";
+import { checkAndEmitInventoryAlerts } from "@/lib/notifications/service";
 import { slugify, uploadValidatedImage } from "@/lib/storage/upload";
 import { createSupabaseServiceClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -330,6 +332,15 @@ export async function upsertProductAction(
     });
 
     revalidateProductViews();
+    revalidatePath("/admin/notifications");
+
+    const savedProductId = productId;
+    if (savedProductId) {
+      after(async () => {
+        await checkAndEmitInventoryAlerts([savedProductId]);
+      });
+    }
+
     return {
       ok: true,
       message: parsed.data.id

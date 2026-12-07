@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Bell,
   Boxes,
   ExternalLink,
   FolderTree,
@@ -38,6 +39,7 @@ interface NavItem {
 const ADMIN_NAV_ITEMS: readonly NavItem[] = [
   { label: "Overview", href: "/admin", icon: LayoutDashboard, status: "ready" },
   { label: "Orders", href: "/admin/orders", icon: ShoppingBag, status: "ready" },
+  { label: "Notifications", href: "/admin/notifications", icon: Bell, status: "ready" },
   { label: "Delivery & Pickup", href: "/admin/delivery", icon: Truck, status: "ready" },
   { label: "Inventory & Sale", href: "/admin/inventory", icon: Boxes, status: "ready" },
   { label: "Products", href: "/admin/products", icon: Package, status: "ready" },
@@ -51,6 +53,7 @@ const ADMIN_NAV_ITEMS: readonly NavItem[] = [
 const WARM_PREFETCH_ROUTES = [
   "/admin",
   "/admin/orders",
+  "/admin/notifications",
   "/admin/delivery",
   "/admin/inventory",
   "/admin/products",
@@ -63,6 +66,7 @@ const WARM_PREFETCH_ROUTES = [
 const ROUTE_TITLES: Record<string, string> = {
   "/admin": "Admin Overview",
   "/admin/orders": "Orders & Fulfillment",
+  "/admin/notifications": "Notifications & Alerts",
   "/admin/delivery": "Delivery & Pickup",
   "/admin/inventory": "Inventory & Quick Sale",
   "/admin/products": "Products & Catalogue",
@@ -76,11 +80,13 @@ const ROUTE_TITLES: Record<string, string> = {
 function SidebarLinks({
   pathname,
   pendingHref,
+  unreadAlertCount,
   onSelectHref,
   onPrefetchHref,
 }: {
   pathname: string;
   pendingHref: string | null;
+  unreadAlertCount: number;
   onSelectHref: (href: string) => void;
   onPrefetchHref: (href: string) => void;
 }) {
@@ -131,7 +137,19 @@ function SidebarLinks({
             )}
           >
             <Icon className="h-4 w-4 shrink-0" />
-            <span>{item.label}</span>
+            <span className="flex-1 truncate">{item.label}</span>
+            {item.href === "/admin/notifications" && unreadAlertCount > 0 && (
+              <span
+                className={cn(
+                  "inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold",
+                  isActive
+                    ? "bg-white/20 text-white"
+                    : "bg-brand-accent text-brand-accent-fg"
+                )}
+              >
+                {unreadAlertCount > 99 ? "99+" : unreadAlertCount}
+              </span>
+            )}
           </Link>
         );
       })}
@@ -144,11 +162,13 @@ export function AdminShell({
   adminEmail,
   adminName,
   primaryRole,
+  unreadAlertCount = 0,
 }: {
   children: React.ReactNode;
   adminEmail: string;
   adminName: string | null;
   primaryRole: AdminRole;
+  unreadAlertCount?: number;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -233,6 +253,7 @@ export function AdminShell({
           <SidebarLinks
             pathname={pathname}
             pendingHref={pendingHref}
+            unreadAlertCount={unreadAlertCount}
             onSelectHref={handleSelectHref}
             onPrefetchHref={handlePrefetchHref}
           />
@@ -288,6 +309,7 @@ export function AdminShell({
                   <SidebarLinks
                     pathname={pathname}
                     pendingHref={pendingHref}
+                    unreadAlertCount={unreadAlertCount}
                     onSelectHref={handleSelectHref}
                     onPrefetchHref={handlePrefetchHref}
                   />

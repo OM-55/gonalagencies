@@ -3,7 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { createSupabaseServiceClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  hashNotificationContact,
+  maskEmailAddress,
+  maskIndianPhone,
+  normalizeIndianPhoneToE164,
+} from "@/lib/notifications/types";
 
 export interface AccountActionResult {
   error: string | null;
@@ -113,12 +120,17 @@ export async function updateCustomerProfileAction(
     };
   }
 
-  // Only update full_name and phone; never overwrite email (enforced by RLS too)
+  const whatsappOptIn = formData.get("whatsappOptIn") === "on";
+  const emailOptIn = formData.get("emailOptIn") === "on";
+
+  // Only update full_name, phone, and notification preferences; never overwrite email (enforced by RLS too)
   const { error } = await supabase
     .from("profiles")
     .update({
       full_name: parsed.data.fullName,
       phone: parsed.data.phone,
+      whatsapp_opt_in: whatsappOptIn,
+      email_opt_in: emailOptIn,
     })
     .eq("id", user.id);
 
@@ -127,6 +139,60 @@ export async function updateCustomerProfileAction(
       error: error.message || "Could not update your profile right now.",
       success: null,
     };
+  }
+
+  // Sync global notification_opt_outs so customer preferences apply consistently
+  try {
+    const service = createSupabaseServiceClient();
+    const waE164 = parsed.data.phone
+      ? normalizeIndianPhoneToE164(parsed.data.phone)
+      : null;
+    if (waE164) {
+      const waHash = hashNotificationContact("whatsapp", waE164);
+      if (!whatsappOptIn) {
+        await service.from("notification_opt_outs").upsert(
+          {
+            channel: "whatsapp",
+            contact_hash: waHash,
+            contact_masked: maskIndianPhone(waE164),
+            source: "account_preference",
+            reason: "Customer turned off WhatsApp updates in Account",
+          },
+          { onConflict: "channel,contact_hash" }
+        );
+      } else {
+        await service
+          .from("notification_opt_outs")
+          .delete()
+          .eq("channel", "whatsapp")
+          .eq("contact_hash", waHash);
+      }
+    }
+
+    const cleanEmail = user.email?.trim().toLowerCase();
+    if (cleanEmail) {
+      const emHash = hashNotificationContact("email", cleanEmail);
+      if (!emailOptIn) {
+        await service.from("notification_opt_outs").upsert(
+          {
+            channel: "email",
+            contact_hash: emHash,
+            contact_masked: maskEmailAddress(cleanEmail),
+            source: "account_preference",
+            reason: "Customer turned off Email updates in Account",
+          },
+          { onConflict: "channel,contact_hash" }
+        );
+      } else {
+        await service
+          .from("notification_opt_outs")
+          .delete()
+          .eq("channel", "email")
+          .eq("contact_hash", emHash);
+      }
+    }
+  } catch {
+    // Non-blocking sync
   }
 
   // Keep auth metadata in sync
@@ -138,11 +204,12 @@ export async function updateCustomerProfileAction(
   });
 
   revalidatePath("/account");
+  revalidatePath("/checkout");
   revalidatePath("/", "layout");
 
   return {
     error: null,
-    success: "Profile updated successfully.",
+    success: "Profile and notification preferences updated successfully.",
   };
 }
 

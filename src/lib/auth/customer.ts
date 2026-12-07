@@ -53,6 +53,8 @@ export interface CustomerSession {
   emailVerified: boolean;
   isAdmin: boolean;
   adminRole: StorefrontAdminRole | null;
+  whatsappOptIn: boolean;
+  emailOptIn: boolean;
 }
 
 export interface StorefrontCustomerSummary {
@@ -149,7 +151,7 @@ async function resolveCustomerSession(
   const [{ data: profile }, { data: roleRows }] = await Promise.all([
     supabase
       .from("profiles")
-      .select("email, full_name, phone")
+      .select("email, full_name, phone, whatsapp_opt_in, email_opt_in")
       .eq("id", user.id)
       .maybeSingle(),
     supabase
@@ -177,6 +179,8 @@ async function resolveCustomerSession(
     emailVerified: Boolean(user.email_confirmed_at),
     isAdmin: adminRole !== null,
     adminRole,
+    whatsappOptIn: profile?.whatsapp_opt_in !== false,
+    emailOptIn: profile?.email_opt_in !== false,
   };
 }
 

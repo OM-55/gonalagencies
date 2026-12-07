@@ -348,6 +348,40 @@ export function AccountDashboardClient({
                   />
                 </div>
 
+                <div className="space-y-2.5 rounded-token-md border border-line bg-subtle/40 p-3.5">
+                  <p className="text-xs font-bold uppercase tracking-wider text-ink-secondary">
+                    Order Update Preferences (Transactional Only)
+                  </p>
+                  <label className="flex cursor-pointer items-start gap-2.5 text-xs sm:text-sm text-ink-primary">
+                    <input
+                      type="checkbox"
+                      name="whatsappOptIn"
+                      defaultChecked={account.profile.whatsappOptIn}
+                      className="mt-0.5 h-4 w-4 rounded border-line accent-brand-primary"
+                    />
+                    <span>
+                      <strong className="font-semibold">WhatsApp order &amp; delivery updates</strong>
+                      <span className="block text-xs text-ink-secondary">
+                        Order confirmation, dispatch, delivery &amp; pickup alerts. No marketing spam.
+                      </span>
+                    </span>
+                  </label>
+                  <label className="flex cursor-pointer items-start gap-2.5 text-xs sm:text-sm text-ink-primary">
+                    <input
+                      type="checkbox"
+                      name="emailOptIn"
+                      defaultChecked={account.profile.emailOptIn}
+                      className="mt-0.5 h-4 w-4 rounded border-line accent-brand-primary"
+                    />
+                    <span>
+                      <strong className="font-semibold">Email order summaries</strong>
+                      <span className="block text-xs text-ink-secondary">
+                        Receive order receipts and status updates on your email address.
+                      </span>
+                    </span>
+                  </label>
+                </div>
+
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                   <Button
                     type="submit"

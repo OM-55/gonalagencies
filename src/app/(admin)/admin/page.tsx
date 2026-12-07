@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowRight,
+  Bell,
   Boxes,
   FolderTree,
   Layers,
@@ -285,6 +286,14 @@ export default function AdminOverviewPage() {
             href: "/admin/orders",
             cta: "Manage Orders",
             icon: ShoppingBag,
+          },
+          {
+            title: "Notifications & Alerts",
+            description:
+              "WhatsApp & Email customer updates, operational alerts inbox, delivery logs, safe retries, and Sandbox testing.",
+            href: "/admin/notifications",
+            cta: "Open Notifications",
+            icon: Bell,
           },
           {
             title: "Delivery Areas & Pickup",

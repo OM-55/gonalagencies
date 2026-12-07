@@ -1,4 +1,5 @@
 import { requireAdminSession } from "@/lib/auth/admin";
+import { getAdminUnreadAlertCount } from "@/lib/notifications/admin-server";
 import { AdminShell } from "@/components/admin/admin-shell";
 
 export default async function AdminLayout({
@@ -6,13 +7,17 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const session = await requireAdminSession();
+  const [session, unreadAlertCount] = await Promise.all([
+    requireAdminSession(),
+    getAdminUnreadAlertCount(),
+  ]);
 
   return (
     <AdminShell
       adminEmail={session.email}
       adminName={session.fullName}
       primaryRole={session.primaryRole}
+      unreadAlertCount={unreadAlertCount}
     >
       {children}
     </AdminShell>

@@ -169,6 +169,8 @@ export function CheckoutClient({
   isGuest,
   customerName,
   customerPhone,
+  initialWhatsappOptIn = true,
+  initialEmailOptIn = true,
   initialAddresses,
   initialValidation,
   paymentOptions,
@@ -176,6 +178,8 @@ export function CheckoutClient({
   isGuest: boolean;
   customerName: string | null;
   customerPhone: string | null;
+  initialWhatsappOptIn?: boolean;
+  initialEmailOptIn?: boolean;
   initialAddresses: CustomerAddress[];
   initialValidation: CheckoutValidationSummary | null;
   paymentOptions: PaymentOptionPublic[];
@@ -247,6 +251,10 @@ export function CheckoutClient({
   const [selectedProvider, setSelectedProvider] =
     React.useState<string>(firstEnabledPayment);
   const [notes, setNotes] = React.useState("");
+  const [whatsappOptIn, setWhatsappOptIn] =
+    React.useState<boolean>(initialWhatsappOptIn);
+  const [emailOptIn, setEmailOptIn] =
+    React.useState<boolean>(initialEmailOptIn);
 
   // Restore saved guest checkout draft on mount (survives page refresh & back-navigation)
   React.useEffect(() => {
@@ -558,6 +566,8 @@ export function CheckoutClient({
             paymentProvider: selectedProvider,
             idempotencyKey: key,
             notes: notes.trim() || undefined,
+            whatsappOptIn,
+            emailOptIn,
           }
         : {
             fulfillmentType,
@@ -574,6 +584,8 @@ export function CheckoutClient({
             paymentProvider: selectedProvider,
             idempotencyKey: key,
             notes: notes.trim() || undefined,
+            whatsappOptIn,
+            emailOptIn,
           };
 
       const res = await fetch("/api/checkout/place-order", {
@@ -1842,6 +1854,39 @@ export function CheckoutClient({
                   {formatINR(validation.payableTotal)}
                 </span>
               </div>
+            </div>
+
+            {/* Transactional Notification Consent */}
+            <div className="space-y-2 rounded-token-md border border-line bg-subtle/40 p-3.5">
+              <label className="flex cursor-pointer items-start gap-2.5 text-xs text-ink-primary">
+                <input
+                  id="checkout-whatsapp-opt-in"
+                  type="checkbox"
+                  checked={whatsappOptIn}
+                  onChange={(e) => setWhatsappOptIn(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-line accent-brand-primary"
+                />
+                <span>
+                  <strong className="font-semibold">
+                    Send WhatsApp order &amp; delivery updates
+                  </strong>
+                  <span className="block text-[11px] text-ink-secondary">
+                    Confirmation, dispatch, delivery &amp; pickup status only — no promotional messages.
+                  </span>
+                </span>
+              </label>
+              <label className="flex cursor-pointer items-start gap-2.5 text-xs text-ink-primary">
+                <input
+                  id="checkout-email-opt-in"
+                  type="checkbox"
+                  checked={emailOptIn}
+                  onChange={(e) => setEmailOptIn(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-line accent-brand-primary"
+                />
+                <span className="text-[11px] text-ink-secondary">
+                  Also send email order summary &amp; status updates (if email provided)
+                </span>
+              </label>
             </div>
 
             {submitError && (

@@ -62,6 +62,8 @@ export default async function CheckoutPage() {
           isGuest={false}
           customerName={account.profile.fullName}
           customerPhone={account.profile.phone}
+          initialWhatsappOptIn={account.profile.whatsappOptIn}
+          initialEmailOptIn={account.profile.emailOptIn}
           initialAddresses={account.addresses}
           initialValidation={validation}
           paymentOptions={paymentOptions}

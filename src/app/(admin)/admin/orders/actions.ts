@@ -1,5 +1,6 @@
 "use server";
 
+import { after } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 import { CATALOG_CACHE_TAGS } from "@/lib/catalog/server";
@@ -13,6 +14,12 @@ import {
   type OrderStatus,
 } from "@/lib/orders/constants";
 import { getPaymentAdapter } from "@/lib/payments/registry";
+import {
+  dispatchCustomerOrderNotification,
+  emitAdminAlert,
+  mapDeliveryStatusToCustomerEvent,
+  mapOrderStatusToCustomerEvent,
+} from "@/lib/notifications/service";
 import { createSupabaseServiceClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -141,9 +148,59 @@ export async function updateAdminOrderStatusAction(
   revalidateTag(CATALOG_CACHE_TAGS.products);
   revalidatePath("/admin");
   revalidatePath("/admin/orders");
+  revalidatePath("/admin/notifications");
   revalidatePath(`/admin/orders/${parsed.data.orderId}`);
   revalidatePath("/account/orders");
   revalidatePath("/products");
+
+  if (res?.changed) {
+    const orderId = parsed.data.orderId;
+    const nextStatus = parsed.data.nextStatus;
+    const statusNote = parsed.data.note || null;
+    const actorEmail = session.email;
+    after(async () => {
+      const { data: orderMeta } = await serviceClient
+        .from("orders")
+        .select("order_number, fulfillment_type")
+        .eq("id", orderId)
+        .maybeSingle();
+
+      const fulfillmentType =
+        orderMeta?.fulfillment_type === "store_pickup"
+          ? "store_pickup"
+          : "delivery";
+      const customerEvent = mapOrderStatusToCustomerEvent(
+        nextStatus,
+        fulfillmentType
+      );
+
+      const tasks: Promise<void>[] = [];
+      if (customerEvent) {
+        tasks.push(
+          dispatchCustomerOrderNotification({
+            orderId,
+            eventKey: customerEvent,
+            statusNote,
+          })
+        );
+      }
+      if (nextStatus === "cancelled") {
+        tasks.push(
+          emitAdminAlert({
+            alertType: "admin.order_cancelled",
+            idempotencyKey: `adm:cancelled:${orderId}`,
+            severity: "warning",
+            title: `Order Cancelled: ${orderMeta?.order_number ?? orderId.slice(0, 8)}`,
+            message: `Marked cancelled by ${actorEmail}${statusNote ? ` — ${statusNote}` : ""}.`,
+            entityType: "order",
+            entityId: orderId,
+            actionHref: `/admin/orders/${orderId}`,
+          })
+        );
+      }
+      await Promise.all(tasks);
+    });
+  }
 
   return {
     error: null,
@@ -408,8 +465,52 @@ export async function updateOrderDeliveryAction(
 
   revalidatePath("/admin");
   revalidatePath("/admin/orders");
+  revalidatePath("/admin/notifications");
   revalidatePath(`/admin/orders/${parsed.data.orderId}`);
   revalidatePath("/account/orders");
+
+  const orderId = parsed.data.orderId;
+  const deliveryStatus = parsed.data.deliveryStatus;
+  const failureReason = parsed.data.failureReason || null;
+  after(async () => {
+    const customerEvent = mapDeliveryStatusToCustomerEvent(deliveryStatus);
+    const tasks: Promise<void>[] = [];
+
+    if (customerEvent) {
+      tasks.push(
+        dispatchCustomerOrderNotification({
+          orderId,
+          eventKey: customerEvent,
+          statusNote: failureReason,
+        })
+      );
+    }
+
+    if (deliveryStatus === "failed_attempt") {
+      const { data: orderMeta } = await serviceClient
+        .from("orders")
+        .select("order_number")
+        .eq("id", orderId)
+        .maybeSingle();
+      const todayKey = new Date().toISOString().slice(0, 10);
+      tasks.push(
+        emitAdminAlert({
+          alertType: "admin.delivery_failed",
+          idempotencyKey: `adm:del_fail:${orderId}:${todayKey}`,
+          severity: "critical",
+          title: `Delivery Failed: ${orderMeta?.order_number ?? orderId.slice(0, 8)}`,
+          message:
+            failureReason ||
+            "Delivery attempt marked failed. Follow up with the customer or Porter driver.",
+          entityType: "order",
+          entityId: orderId,
+          actionHref: `/admin/orders/${orderId}`,
+        })
+      );
+    }
+
+    await Promise.all(tasks);
+  });
 
   return {
     error: null,
