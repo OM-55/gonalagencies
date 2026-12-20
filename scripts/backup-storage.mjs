@@ -3,8 +3,8 @@
  * Gonal Zero-Cost Supabase Storage Backup Script
  *
  * Supabase database backups (even on Pro) do NOT include Storage buckets.
- * This script mirrors all 4 Gonal buckets (`product-images`, `brand-assets`,
- * `homepage-media`, `support-attachments`) to a local timestamped folder and
+ * This script mirrors all 4 Gonal buckets (`product-images`, `store-branding`,
+ * `banners`, `support-attachments`) to a local timestamped folder and
  * writes a `manifest.json` with SHA-256 hashes for integrity verification.
  *
  * Usage (PowerShell):
@@ -20,8 +20,8 @@ import { createClient } from "@supabase/supabase-js";
 
 const BUCKETS = [
   "product-images",
-  "brand-assets",
-  "homepage-media",
+  "store-branding",
+  "banners",
   "support-attachments",
 ];
 

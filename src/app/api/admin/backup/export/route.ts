@@ -115,7 +115,7 @@ export async function GET() {
         rowCounts,
         tableErrors,
         scopeWarning:
-          "This JSON file is a portable business-data snapshot of Gonal's public tables. It does NOT include PostgreSQL schema/RLS definitions, auth.users credentials, or binary Storage files (product-images, brand-assets, homepage-media, support-attachments). For a complete bare-metal backup on Supabase Free, combine this snapshot with `scripts/backup-db.ps1` (pg_dump) and `scripts/backup-storage.mjs`.",
+          "This JSON file is a portable business-data snapshot of Gonal's public tables. It does NOT include PostgreSQL schema/RLS definitions, auth.users credentials, or binary Storage files (product-images, store-branding, banners, support-attachments). For a complete bare-metal backup on Supabase Free, combine this snapshot with `scripts/backup-db.ps1` (pg_dump) and `scripts/backup-storage.mjs`.",
       },
       tables,
     };

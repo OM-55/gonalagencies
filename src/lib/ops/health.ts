@@ -58,8 +58,8 @@ export interface SystemHealthReport {
 
 const EXPECTED_BUCKETS = [
   "product-images",
-  "brand-assets",
-  "homepage-media",
+  "store-branding",
+  "banners",
   "support-attachments",
 ] as const;
 

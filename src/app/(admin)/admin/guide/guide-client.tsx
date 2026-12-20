@@ -33,21 +33,21 @@ export function OwnerGuideClient({
   }, [sections, normalized]);
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 max-w-full space-y-6 overflow-x-clip">
       <section className="rounded-token-lg border border-border-subtle bg-surface p-4 sm:p-5 print:border-0 print:p-0">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
+          <div className="flex min-w-0 items-start gap-3">
             <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-token-md bg-brand-primary/10 text-brand-primary print:hidden">
               <BookOpen className="h-5 w-5" />
             </div>
-            <div>
-              <h1 className="text-lg font-bold text-ink-primary sm:text-xl">
+            <div className="min-w-0 flex-1">
+              <h1 className="break-words text-lg font-bold text-ink-primary sm:text-xl">
                 Gonal Store Owner & Staff Operations Guide
               </h1>
-              <p className="mt-1 text-xs text-ink-secondary sm:text-sm">
+              <p className="mt-1 break-words text-xs text-ink-secondary sm:text-sm">
                 Step-by-step plain-English playbook for running Gonal&apos;s
                 online store alongside the Sakoli showroom. Matches{" "}
-                <code className="font-mono text-xs">
+                <code className="break-all font-mono text-xs">
                   docs/OWNER_OPERATIONS_GUIDE.md
                 </code>
                 .
@@ -113,17 +113,17 @@ export function OwnerGuideClient({
               className="scroll-mt-20 rounded-token-lg border border-border-subtle bg-surface p-4 sm:p-5 print:break-inside-avoid"
             >
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                <div>
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-primary text-xs font-bold text-brand-primary-fg">
+                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-primary text-xs font-bold text-brand-primary-fg">
                       {section.number}
                     </span>
-                    <h2 className="text-base font-bold text-ink-primary sm:text-lg">
+                    <h2 className="break-words text-base font-bold text-ink-primary sm:text-lg">
                       {section.title}
                     </h2>
                     <Badge variant="subtle">{section.audience}</Badge>
                   </div>
-                  <p className="mt-1.5 text-xs text-ink-secondary sm:text-sm">
+                  <p className="mt-1.5 break-words text-xs text-ink-secondary sm:text-sm">
                     {section.summary}
                   </p>
                 </div>
@@ -133,7 +133,7 @@ export function OwnerGuideClient({
                     asChild
                     variant="outline"
                     size="sm"
-                    className="shrink-0 gap-1.5 print:hidden"
+                    className="shrink-0 self-start gap-1.5 print:hidden"
                   >
                     <Link href={section.adminPath}>
                       Open Screen
@@ -145,7 +145,9 @@ export function OwnerGuideClient({
 
               <ol className="mt-4 list-decimal space-y-2 pl-5 text-xs leading-relaxed text-ink-primary sm:text-sm">
                 {section.steps.map((step, idx) => (
-                  <li key={idx}>{step}</li>
+                  <li key={idx} className="break-words [overflow-wrap:anywhere]">
+                    {step}
+                  </li>
                 ))}
               </ol>
 

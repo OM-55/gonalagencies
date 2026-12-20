@@ -204,7 +204,7 @@ export const OWNER_GUIDE_SECTIONS: readonly GuideSection[] = [
       "Understand Free-Plan Limits: Supabase Free does NOT include automated daily backups or Point-in-Time Recovery (PITR), and projects pause after 7 days of zero traffic. Automated daily DB backups require Supabase Pro ($25/mo), and even Pro does NOT back up Storage image buckets.",
       "Weekly 30-Second Snapshot: Every Sunday, open Admin -> System Health -> click 'Download JSON Snapshot' and save the file to Google Drive. Remember: this covers 34 business tables (good for records/accounting), NOT database schema, Auth passwords, or image files.",
       "Monthly Full Database Backup (pg_dump): From the store PC, run `scripts/backup-db.ps1` with your Supabase DB connection URI to save a complete `.sql` dump + `.sha256` checksum.",
-      "Monthly Storage Media Backup: Run `node scripts/backup-storage.mjs` to download all files from `product-images`, `brand-assets`, `homepage-media`, and `support-attachments` plus a `manifest.json`.",
+      "Monthly Storage Media Backup: Run `node scripts/backup-storage.mjs` to download all files from `product-images`, `store-branding`, `banners`, and `support-attachments` plus a `manifest.json`.",
       "Verify Every Backup: Run `node scripts/verify-backup-integrity.mjs <file>` to confirm the SHA-256 hash matches (`status: PASS`) before relying on a backup.",
       "Emergency Website Rollback (< 60s): If a new website update ever breaks something, open Vercel Dashboard -> Gonal project -> Deployments -> pick the last working deployment -> click 'Promote to Production'. Failed builds never replace the live site automatically.",
     ],

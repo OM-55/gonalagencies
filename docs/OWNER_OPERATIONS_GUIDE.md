@@ -154,7 +154,7 @@ Protect Gonal's business data at **₹0/month** on Supabase Free and know how to
 ### Important Supabase Free-Plan Limitations
 - **Automated daily database backups:** **NOT included** on Supabase Free (requires Supabase Pro at $25/month).
 - **Point-in-Time Recovery (PITR):** **NOT included** on Free or standard Pro (requires Pro + PITR add-on).
-- **Storage bucket backups:** Even Supabase Pro DB backups **do NOT include Storage files** (`product-images`, `brand-assets`, `homepage-media`, `support-attachments`).
+- **Storage bucket backups:** Even Supabase Pro DB backups **do NOT include Storage files** (`product-images`, `store-branding`, `banners`, `support-attachments`).
 - **Inactivity pause:** Supabase Free pauses projects after 7 days of zero database traffic (solved for free by pinging `/api/health` via UptimeRobot).
 
 ### Zero-Cost Backup Routine
@@ -192,7 +192,7 @@ Protect Gonal's business data at **₹0/month** on Supabase Free and know how to
    ```
 4. Inspect the restored tables (`products`, `orders`, `invoices`, `inventory`) to confirm integrity.
 5. Recover either the missing rows (selective export/import) or switch over cleanly once verified.
-6. Re-upload any missing Storage images from your verified `backups/storage/` directory into the matching bucket (`product-images`, `brand-assets`, `homepage-media`, or private `support-attachments`).
+6. Re-upload any missing Storage images from your verified `backups/storage/` directory into the matching bucket (`product-images`, `store-branding`, `banners`, or private `support-attachments`).
 
 ### Emergency Website Deployment Rollback (< 60 Seconds)
 1. Open **Vercel Dashboard** → select the **Gonal** project → click **Deployments**.
