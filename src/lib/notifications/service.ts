@@ -5,6 +5,7 @@ import { createSupabaseServiceClient } from "@/lib/supabase/admin";
 import { DEFAULT_STORE_BRAND_CONFIG } from "@/lib/config/store";
 import { ORDER_STATUS_META, type OrderStatus } from "@/lib/orders/constants";
 import { formatINR } from "@/lib/utils";
+import { logSystemError } from "@/lib/ops/error-logger";
 import { getEmailAdapter } from "./adapters/email";
 import { getWhatsAppAdapter } from "./adapters/whatsapp";
 import { buildOrderTransactionalEmail } from "./email-renderer";
@@ -424,6 +425,13 @@ export async function dispatchCustomerOrderNotification(params: {
               .maybeSingle();
 
             if (!result.ok && insertedLog?.id) {
+              await logSystemError({
+                severity: "warn",
+                source: "notifications",
+                route: "notifications.whatsapp",
+                message: result.error ?? "WhatsApp notification failed.",
+                context: { orderNumber: order.order_number, logId: insertedLog.id },
+              });
               await emitAdminAlert({
                 alertType: "admin.notification_failed",
                 idempotencyKey: `adm:notif_fail:${insertedLog.id}`,

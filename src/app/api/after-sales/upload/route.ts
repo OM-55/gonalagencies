@@ -6,6 +6,7 @@ import { getCustomerSession } from "@/lib/auth/customer";
 import { getAdminSession } from "@/lib/auth/admin";
 import { verifyPhoneMatchConstantTime } from "@/lib/checkout/guest-security";
 import { enforceApiRateLimit } from "@/lib/security/rate-limit";
+import { logSystemError } from "@/lib/ops/error-logger";
 
 export const maxDuration = 30;
 
@@ -158,8 +159,15 @@ export async function POST(request: NextRequest) {
     });
 
   if (uploadErr) {
+    await logSystemError({
+      severity: "error",
+      source: "storage",
+      route: "/api/after-sales/upload",
+      message: `Support attachment upload failed: ${uploadErr.message}`,
+      context: { mime: detected.mime, sizeBytes: file.size },
+    });
     return NextResponse.json(
-      { error: `Upload failed: ${uploadErr.message}` },
+      { error: "Upload failed. Please try again in a moment." },
       { status: 500 }
     );
   }

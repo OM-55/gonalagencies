@@ -4,8 +4,10 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Activity,
   BarChart3,
   Bell,
+  BookOpen,
   Boxes,
   ExternalLink,
   FileText,
@@ -61,6 +63,14 @@ const ADMIN_NAV_ITEMS: readonly NavItem[] = [
   { label: "Brands", href: "/admin/brands", icon: Tag, status: "ready" },
   { label: "Branding & Homepage", href: "/admin/homepage", icon: Store, status: "ready" },
   { label: "Theme Studio", href: "/admin/theme-studio", icon: Palette, status: "ready" },
+  {
+    label: "System Health",
+    href: "/admin/system-health",
+    icon: Activity,
+    status: "ready",
+    roles: ["owner", "manager"],
+  },
+  { label: "Owner Guide", href: "/admin/guide", icon: BookOpen, status: "ready" },
 ];
 
 const WARM_PREFETCH_ROUTES = [
@@ -94,6 +104,8 @@ const ROUTE_TITLES: Record<string, string> = {
   "/admin/brands": "Brands",
   "/admin/homepage": "Branding & Homepage",
   "/admin/theme-studio": "Theme Studio",
+  "/admin/system-health": "System Health & Backups",
+  "/admin/guide": "Owner Operations Guide",
 };
 
 function SidebarLinks({

@@ -23,6 +23,7 @@ import {
   emitAdminAlert,
 } from "@/lib/notifications/service";
 import { enforceApiRateLimit } from "@/lib/security/rate-limit";
+import { logSystemError } from "@/lib/ops/error-logger";
 import { formatINR } from "@/lib/utils";
 
 export const maxDuration = 30;
@@ -428,6 +429,20 @@ export async function POST(request: NextRequest) {
         rawMsg.includes("PRODUCT_UNAVAILABLE") ||
         rawMsg.includes("INSUFFICIENT_STOCK");
 
+      if (!isConflict) {
+        await logSystemError({
+          severity: "critical",
+          source: "checkout",
+          route: "/api/checkout/place-order",
+          message: `Customer order RPC failed: ${rawMsg}`,
+          errorCode: rpcError?.code ?? null,
+          context: {
+            fulfillmentType: parsed.data.fulfillmentType,
+            paymentProvider: adapter.id,
+          },
+        });
+      }
+
       return NextResponse.json(
         { error: cleaned },
         { status: isConflict ? 409 : 500 }
@@ -641,6 +656,20 @@ export async function POST(request: NextRequest) {
       rawMsg.includes("CART_EMPTY") ||
       rawMsg.includes("PRODUCT_UNAVAILABLE") ||
       rawMsg.includes("INSUFFICIENT_STOCK");
+
+    if (!isConflict) {
+      await logSystemError({
+        severity: "critical",
+        source: "checkout",
+        route: "/api/checkout/place-order",
+        message: `Guest order RPC failed: ${rawMsg}`,
+        errorCode: rpcError?.code ?? null,
+        context: {
+          fulfillmentType: parsedGuest.data.fulfillmentType,
+          paymentProvider: adapter.id,
+        },
+      });
+    }
 
     return NextResponse.json(
       { error: cleaned },

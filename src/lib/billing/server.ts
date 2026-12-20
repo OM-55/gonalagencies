@@ -4,6 +4,7 @@ import { createSupabaseServiceClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { emitAdminAlert } from "@/lib/notifications/service";
+import { logSystemError } from "@/lib/ops/error-logger";
 import {
   getGuestTokenForOrderFromCookie,
   verifyGuestTrackingTokenHash,
@@ -407,6 +408,13 @@ export async function generateOrderInvoice(params: {
         p_tax_regime: settings.taxRegime,
         p_failure_reason: reason,
         p_actor_id: params.actorId,
+      });
+      await logSystemError({
+        severity: "error",
+        source: "billing",
+        route: "billing.generateInvoiceForOrder",
+        message: reason,
+        context: { orderId: params.orderId, orderNumber: orderNumber ?? null },
       });
       await emitAdminAlert({
         alertType: "admin.invoice_failed",
