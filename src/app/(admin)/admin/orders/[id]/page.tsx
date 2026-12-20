@@ -14,7 +14,9 @@ import {
   User,
 } from "lucide-react";
 import { requireAdminSession } from "@/lib/auth/admin";
+import { getInvoicesForOrder } from "@/lib/billing/server";
 import { getAdminOrderById } from "@/lib/orders/server";
+import { OrderInvoicePanel } from "@/components/admin/billing/order-invoice-panel";
 import {
   formatOrderDateTimeIST,
   ORDER_STATUS_META,
@@ -46,10 +48,16 @@ export default async function AdminOrderDetailPage({
     params,
   ]);
 
-  const order = await getAdminOrderById(id);
+  const [order, orderInvoices] = await Promise.all([
+    getAdminOrderById(id),
+    getInvoicesForOrder(id),
+  ]);
   if (!order) {
     notFound();
   }
+  const canIssueCreditNote = session.roles.some(
+    (r) => r === "owner" || r === "manager"
+  );
 
   const statusMeta = ORDER_STATUS_META[order.orderStatus];
   const paymentMeta = PAYMENT_STATUS_META[order.paymentStatus];
@@ -439,8 +447,14 @@ export default async function AdminOrderDetailPage({
           </Card>
         </div>
 
-        {/* Right 4 Columns: Role-Scoped Controls */}
-        <div className="lg:col-span-4">
+        {/* Right 4 Columns: Invoice Panel + Role-Scoped Controls */}
+        <div className="space-y-6 lg:col-span-4">
+          <OrderInvoicePanel
+            orderId={order.id}
+            orderStatus={order.orderStatus}
+            invoices={orderInvoices}
+            canIssueCreditNote={canIssueCreditNote}
+          />
           <AdminOrderDetailControls
             orderId={order.id}
             orderNumber={order.orderNumber}

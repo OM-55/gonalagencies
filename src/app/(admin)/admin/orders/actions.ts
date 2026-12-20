@@ -14,6 +14,7 @@ import {
   type OrderStatus,
 } from "@/lib/orders/constants";
 import { getPaymentAdapter } from "@/lib/payments/registry";
+import { maybeAutoGenerateInvoiceOnDelivery } from "@/lib/billing/server";
 import {
   dispatchCustomerOrderNotification,
   emitAdminAlert,
@@ -197,6 +198,9 @@ export async function updateAdminOrderStatusAction(
             actionHref: `/admin/orders/${orderId}`,
           })
         );
+      }
+      if (nextStatus === "delivered") {
+        tasks.push(maybeAutoGenerateInvoiceOnDelivery(orderId, session.userId));
       }
       await Promise.all(tasks);
     });
@@ -507,6 +511,10 @@ export async function updateOrderDeliveryAction(
           actionHref: `/admin/orders/${orderId}`,
         })
       );
+    }
+
+    if (deliveryStatus === "delivered" || deliveryStatus === "picked_up") {
+      tasks.push(maybeAutoGenerateInvoiceOnDelivery(orderId, session.userId));
     }
 
     await Promise.all(tasks);

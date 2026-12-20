@@ -31,6 +31,7 @@ export default async function AdminProductsPage() {
          category_id, subcategory_id, selling_price, mrp, cost_price, short_description,
          description, warranty_summary, delivery_info, installation_info,
          delivery_scope, custom_delivery_fee, pickup_eligible,
+         hsn_code, gst_rate,
          seo_title, seo_description, og_image_url,
          status, is_featured, is_bestseller, is_new_arrival, is_clearance,
          product_images(url, alt_text, is_primary, sort_order),
@@ -118,6 +119,11 @@ export default async function AdminProductsPage() {
           ? Number(p.custom_delivery_fee)
           : null,
       pickup_eligible: Boolean(p.pickup_eligible ?? true),
+      hsn_code: p.hsn_code ?? null,
+      gst_rate:
+        p.gst_rate !== null && p.gst_rate !== undefined
+          ? Number(p.gst_rate)
+          : null,
       seo_title: p.seo_title ?? null,
       seo_description: p.seo_description ?? null,
       og_image_url: p.og_image_url ?? null,

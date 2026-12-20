@@ -63,6 +63,13 @@ const productSchema = z
       .union([z.literal(""), z.null(), z.coerce.number().min(0).max(100000)])
       .transform((v) => (v === "" || v === null ? null : Number(v))),
     pickupEligible: z.boolean().default(true),
+    hsnCode: z.string().trim().max(20).optional().nullable(),
+    gstRate: z
+      .union([z.literal(""), z.null(), z.coerce.number().min(0).max(100)])
+      .optional()
+      .transform((v) =>
+        v === "" || v === null || v === undefined ? null : Number(v)
+      ),
     seoTitle: z.string().trim().max(120).optional().nullable(),
     seoDescription: z.string().trim().max(240).optional().nullable(),
     ogImageUrl: z.string().trim().max(500).optional().nullable(),
@@ -161,6 +168,8 @@ export async function upsertProductAction(
       customDeliveryFee:
         formData.get("customDeliveryFee")?.toString().trim() ?? "",
       pickupEligible: formData.get("pickupEligible") !== "false",
+      hsnCode: formData.get("hsnCode")?.toString().trim() || null,
+      gstRate: formData.get("gstRate")?.toString().trim() ?? "",
       seoTitle: formData.get("seoTitle")?.toString() || null,
       seoDescription: formData.get("seoDescription")?.toString() || null,
       ogImageUrl: formData.get("ogImageUrl")?.toString() || null,
@@ -215,6 +224,8 @@ export async function upsertProductAction(
       delivery_scope: parsed.data.deliveryScope,
       custom_delivery_fee: parsed.data.customDeliveryFee,
       pickup_eligible: parsed.data.pickupEligible,
+      hsn_code: parsed.data.hsnCode || null,
+      gst_rate: parsed.data.gstRate,
       seo_title: parsed.data.seoTitle || null,
       seo_description: parsed.data.seoDescription || null,
       og_image_url: parsed.data.ogImageUrl || null,

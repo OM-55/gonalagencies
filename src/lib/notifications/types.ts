@@ -17,7 +17,8 @@ export type AdminAlertEventKey =
   | "admin.orders_awaiting_action"
   | "admin.low_stock"
   | "admin.out_of_stock"
-  | "admin.notification_failed";
+  | "admin.notification_failed"
+  | "admin.invoice_failed";
 
 export type NotificationEventKey =
   | CustomerNotificationEventKey

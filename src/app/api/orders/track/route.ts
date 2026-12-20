@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { normalizeIndianMobile } from "@/lib/checkout/guest-security";
+import { getInvoicesForOrder } from "@/lib/billing/server";
 import { getVerifiedOrderByNumberAndPhone } from "@/lib/orders/server";
 
 const trackOrderSchema = z.object({
@@ -64,6 +65,10 @@ export async function POST(request: NextRequest) {
 
   // Return safe tracking view (omitting internal user_id and raw payment gateway blobs)
   const { order, isGuestOrder } = result;
+  const issuedInvoices = (await getInvoicesForOrder(order.id)).filter(
+    (inv) => inv.status === "issued" && inv.invoiceNumber
+  );
+
   return NextResponse.json({
     isGuestOrder,
     order: {
@@ -102,6 +107,13 @@ export async function POST(request: NextRequest) {
         toStatus: h.toStatus,
         note: h.note,
         createdAt: h.createdAt,
+      })),
+      invoices: issuedInvoices.map((inv) => ({
+        id: inv.id,
+        invoiceNumber: inv.invoiceNumber!,
+        docType: inv.docType,
+        grandTotal: inv.grandTotal,
+        issuedAt: inv.issuedAt,
       })),
     },
   });

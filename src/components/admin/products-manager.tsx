@@ -70,6 +70,8 @@ export interface AdminProductRow {
   delivery_scope: "all_serviceable" | "local_only" | "pickup_only";
   custom_delivery_fee: number | null;
   pickup_eligible: boolean;
+  hsn_code?: string | null;
+  gst_rate?: number | null;
   seo_title?: string | null;
   seo_description?: string | null;
   og_image_url?: string | null;
@@ -594,6 +596,53 @@ export function ProductsManager({
                   />
                   <span>Eligible for Free Sakoli Showroom Pickup</span>
                 </label>
+              </div>
+
+              {/* Optional Tax / Billing Details (HSN & GST %) */}
+              <div className="space-y-3 rounded-token-md border border-line bg-canvas p-4">
+                <div>
+                  <p className="text-sm font-semibold text-ink-primary">
+                    Billing &amp; GST Tax Classification (Optional)
+                  </p>
+                  <p className="text-xs text-ink-secondary">
+                    Used only if Regular GST invoicing is enabled in Admin →
+                    Billing Settings. Leave blank under Unregistered Retail Bill
+                    mode.
+                  </p>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-ink-primary">
+                      HSN Code (optional)
+                    </label>
+                    <Input
+                      name="hsnCode"
+                      defaultValue={editing?.hsn_code ?? ""}
+                      placeholder="e.g. 84145120, 8415, 8418, 8528"
+                      maxLength={20}
+                      className="font-mono"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-ink-primary">
+                      GST Rate % (optional — 0, 5, 12, 18, 28 or custom)
+                    </label>
+                    <Input
+                      name="gstRate"
+                      type="number"
+                      step="0.01"
+                      min={0}
+                      max={100}
+                      defaultValue={
+                        editing?.gst_rate !== null &&
+                        editing?.gst_rate !== undefined
+                          ? editing.gst_rate
+                          : ""
+                      }
+                      placeholder="Leave blank to use Billing Settings fallback"
+                    />
+                  </div>
+                </div>
               </div>
 
               {/* Merchandising Labels */}

@@ -8,6 +8,8 @@ import {
   BookmarkCheck,
   CheckCircle2,
   Clock,
+  Download,
+  FileText,
   ImageIcon,
   Loader2,
   MapPin,
@@ -50,6 +52,14 @@ interface TrackedHistoryEntry {
   createdAt: string;
 }
 
+interface TrackedInvoiceSummary {
+  id: string;
+  invoiceNumber: string;
+  docType: "retail_bill" | "bill_of_supply" | "tax_invoice" | "credit_note";
+  grandTotal: number;
+  issuedAt: string | null;
+}
+
 interface TrackedOrderPayload {
   orderNumber: string;
   orderStatus: OrderStatus;
@@ -73,6 +83,7 @@ interface TrackedOrderPayload {
   };
   items: TrackedOrderItem[];
   history: TrackedHistoryEntry[];
+  invoices?: TrackedInvoiceSummary[];
 }
 
 export function TrackOrderClient({
@@ -88,6 +99,43 @@ export function TrackOrderClient({
     order: TrackedOrderPayload;
     isGuestOrder: boolean;
   } | null>(null);
+  const [downloadingInvId, setDownloadingInvId] = React.useState<string | null>(
+    null
+  );
+
+  const handleDownloadInvoice = async (inv: TrackedInvoiceSummary) => {
+    if (!result || downloadingInvId) return;
+    setDownloadingInvId(inv.id);
+    setError(null);
+    try {
+      const res = await fetch("/api/orders/track/invoice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderNumber: result.order.orderNumber,
+          phone: phone.trim(),
+          invoiceId: inv.id,
+        }),
+      });
+      if (!res.ok) {
+        setError("Could not download invoice PDF. Please verify your details and try again.");
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Gonal-${inv.invoiceNumber.replace(/[^A-Za-z0-9_-]/g, "-")}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError("Network error while downloading invoice PDF.");
+    } finally {
+      setDownloadingInvId(null);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -278,6 +326,31 @@ export function TrackOrderClient({
                   {PAYMENT_METHOD_LABELS[order.paymentMethod] ??
                     order.paymentMethod}
                 </p>
+                {order.invoices && order.invoices.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    {order.invoices.map((inv) => (
+                      <Button
+                        key={inv.id}
+                        type="button"
+                        size="sm"
+                        variant={inv.docType === "credit_note" ? "outline" : "primary"}
+                        disabled={downloadingInvId === inv.id}
+                        onClick={() => handleDownloadInvoice(inv)}
+                      >
+                        {downloadingInvId === inv.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Download className="h-3.5 w-3.5" />
+                        )}
+                        <FileText className="h-3.5 w-3.5" />
+                        <span>
+                          {inv.docType === "credit_note" ? "Credit Note" : "Invoice"} (
+                          {inv.invoiceNumber})
+                        </span>
+                      </Button>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className="text-right">
                 <p className="text-xs text-ink-secondary">Total Payable</p>

@@ -8,12 +8,20 @@ import {
   ChevronRight,
   Clock,
   CreditCard,
+  Download,
+  FileText,
   ImageIcon,
   MapPin,
   Package,
   Phone,
+  Printer,
 } from "lucide-react";
 import { requireCustomerSession } from "@/lib/auth/customer";
+import { getCustomerOrderInvoices } from "@/lib/billing/server";
+import {
+  DOC_TYPE_SHORT_LABELS,
+  formatInvoiceDateIST,
+} from "@/lib/billing/types";
 import { getCustomerOrderByNumber } from "@/lib/orders/server";
 import {
   formatOrderDateTimeIST,
@@ -47,6 +55,7 @@ export default async function CustomerOrderDetailPage({
   if (!order) {
     notFound();
   }
+  const orderInvoices = await getCustomerOrderInvoices(order.id);
 
   const statusMeta = ORDER_STATUS_META[order.orderStatus];
   const paymentMeta = PAYMENT_STATUS_META[order.paymentStatus];
@@ -242,8 +251,64 @@ export default async function CustomerOrderDetailPage({
           </Card>
         </div>
 
-        {/* Right 4 Columns: Payment Breakdown & Delivery Address Snapshot */}
+        {/* Right 4 Columns: Invoices, Payment Breakdown & Delivery Address Snapshot */}
         <div className="space-y-6 lg:col-span-4">
+          {orderInvoices.length > 0 && (
+            <Card>
+              <CardHeader className="border-b border-line pb-3">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <FileText
+                    className="h-4 w-4 text-brand-primary"
+                    aria-hidden="true"
+                  />
+                  <span>Bills &amp; Invoices</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 pt-4 text-sm">
+                {orderInvoices.map((inv) => (
+                  <div
+                    key={inv.id}
+                    className="rounded-token-md border border-line bg-canvas p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-bold text-ink-primary">
+                        {inv.invoiceNumber}
+                      </span>
+                      <Badge
+                        variant={
+                          inv.docType === "credit_note" ? "warning" : "success"
+                        }
+                      >
+                        {DOC_TYPE_SHORT_LABELS[inv.docType]}
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-xs text-ink-secondary">
+                      Issued {formatInvoiceDateIST(inv.issuedAt)} ·{" "}
+                      <strong className="text-ink-primary">
+                        {inv.docType === "credit_note" ? "−" : ""}
+                        {formatINR(inv.grandTotal)}
+                      </strong>
+                    </p>
+                    <div className="mt-2.5 flex flex-wrap gap-2">
+                      <Button asChild size="sm" variant="primary" className="flex-1">
+                        <a href={`/api/invoices/${inv.id}/pdf?download=1`}>
+                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Download PDF</span>
+                        </a>
+                      </Button>
+                      <Button asChild size="sm" variant="outline">
+                        <Link href={`/invoices/${inv.id}/print`} target="_blank">
+                          <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Print</span>
+                        </Link>
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+
           <Card>
             <CardHeader className="border-b border-line pb-3">
               <CardTitle className="flex items-center gap-2 text-base">
