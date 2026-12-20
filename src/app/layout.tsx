@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { DEFAULT_STORE_BRAND_CONFIG } from "@/lib/config/store";
+import { getCanonicalSiteUrl } from "@/lib/seo/metadata";
 import { serializeStorefrontThemeCss } from "@/lib/theme/css-vars";
 import { getPublishedThemeTokens } from "@/lib/theme/server";
 import { COLOR_MODE_COOKIE } from "@/lib/theme/store";
@@ -23,14 +24,36 @@ const plusJakartaSans = Plus_Jakarta_Sans({
   display: "swap",
 });
 
+const siteUrl = getCanonicalSiteUrl();
+const googleSiteVerification =
+  process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim() || undefined;
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: {
-    default: DEFAULT_STORE_BRAND_CONFIG.storeName,
+    default: `${DEFAULT_STORE_BRAND_CONFIG.storeName} — Home Appliances & Electronics Store in Sakoli`,
     template: `%s | ${DEFAULT_STORE_BRAND_CONFIG.storeName}`,
   },
   description:
-    DEFAULT_STORE_BRAND_CONFIG.storeDescription ??
-    `${DEFAULT_STORE_BRAND_CONFIG.storeName} — Home Appliances & Electronics Store`,
+    "Shop refrigerators, washing machines, air conditioners, televisions, fans, and coolers at Gonal Showroom, Sakoli (near Bhandara, Maharashtra). Genuine warranty, transparent INR pricing, free showroom pickup, and delivery across Sakoli, Bhandara & Nagpur.",
+  openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: DEFAULT_STORE_BRAND_CONFIG.storeName,
+    url: siteUrl,
+    title: `${DEFAULT_STORE_BRAND_CONFIG.storeName} — Home Appliances & Electronics Store in Sakoli`,
+    description:
+      "Refrigerators, washing machines, air conditioners, Smart TVs, fans, and coolers from Gonal Showroom, Sakoli. Serving Sakoli, Bhandara, Nagpur and nearby areas.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${DEFAULT_STORE_BRAND_CONFIG.storeName} — Home Appliances & Electronics Store`,
+    description:
+      "Shop refrigerators, washing machines, air conditioners, TVs, fans & coolers at Gonal Showroom, Sakoli (near Bhandara, Maharashtra).",
+  },
+  verification: googleSiteVerification
+    ? { google: googleSiteVerification }
+    : undefined,
 };
 
 export const viewport: Viewport = {

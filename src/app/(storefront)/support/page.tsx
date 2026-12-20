@@ -15,7 +15,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
 export const metadata: Metadata = {
-  title: "Showroom & Customer Support",
+  title: "Showroom & Customer Support — Sakoli",
+  description:
+    "Get pre-purchase advice, brand installation guidance, manufacturer warranty details, and showroom contact information for Gonal Showroom, Sakoli (near Bhandara, Maharashtra).",
+  alternates: { canonical: "/support" },
 };
 
 export default async function SupportPage() {

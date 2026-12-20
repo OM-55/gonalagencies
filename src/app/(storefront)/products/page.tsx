@@ -9,11 +9,34 @@ import { parseCatalogueSearchParams } from "@/lib/catalog/params";
 import { CatalogueBrowser } from "@/components/storefront/catalogue-browser";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = {
-  title: "All Appliances",
-  description:
-    "Browse refrigerators, washing machines, air conditioners, TVs, fans, and coolers with real showroom pricing, filters, and side-by-side comparison.",
-};
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const rawParams = await searchParams;
+  const parsed = parseCatalogueSearchParams(rawParams);
+  const hasFilters = Boolean(
+    parsed.category ||
+      parsed.sub ||
+      parsed.brand ||
+      parsed.minPrice !== undefined ||
+      parsed.maxPrice !== undefined ||
+      parsed.inStockOnly ||
+      (parsed.sort && parsed.sort !== "newest") ||
+      parsed.q
+  );
+
+  return {
+    title: "All Home Appliances — Sakoli, Bhandara & Nagpur",
+    description:
+      "Browse refrigerators, washing machines, air conditioners, Smart TVs, ceiling fans, table fans, and coolers from Gonal Showroom, Sakoli (near Bhandara, Maharashtra).",
+    alternates: {
+      canonical: "/products",
+    },
+    robots: hasFilters ? { index: false, follow: true } : undefined,
+  };
+}
 
 export default async function ProductsPage({
   searchParams,

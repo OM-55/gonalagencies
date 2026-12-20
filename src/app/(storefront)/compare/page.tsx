@@ -11,6 +11,7 @@ export const metadata: Metadata = {
   title: "Compare Appliances",
   description:
     "Compare 2 to 3 home appliances side by side on price, savings, warranty, delivery, installation, and technical specifications.",
+  robots: { index: false, follow: true },
 };
 
 export default async function ComparePage({

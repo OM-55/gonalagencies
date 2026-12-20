@@ -63,7 +63,17 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const doc = POLICY_DOCS[slug];
-  return { title: doc ? doc.title : "Store Policy" };
+  if (!doc) {
+    return {
+      title: "Policy Not Found",
+      robots: { index: false, follow: false },
+    };
+  }
+  return {
+    title: doc.title,
+    description: doc.summary,
+    alternates: { canonical: `/policies/${encodeURIComponent(slug)}` },
+  };
 }
 
 export default async function PolicyPage({

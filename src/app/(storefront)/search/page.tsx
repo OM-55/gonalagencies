@@ -15,6 +15,8 @@ export const metadata: Metadata = {
   title: "Search Appliances",
   description:
     "Search across Gonal appliances by product name, brand, model number, SKU, or category with price and availability filters.",
+  alternates: { canonical: "/search" },
+  robots: { index: false, follow: true },
 };
 
 export default async function SearchPage({

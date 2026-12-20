@@ -4,6 +4,13 @@ import {
   getPublishedProductBySlug,
   getPublishedProducts,
 } from "@/lib/catalog/server";
+import {
+  buildProductPageJsonLd,
+  getProductMetaDescription,
+  serializeJsonLd,
+  toAbsoluteUrl,
+} from "@/lib/seo/metadata";
+import { getPublishedStoreBrandConfig } from "@/lib/theme/server";
 import { ProductDetailClient } from "@/components/storefront/product-detail-client";
 
 export async function generateMetadata({
@@ -14,14 +21,52 @@ export async function generateMetadata({
   const { slug } = await params;
   const product = await getPublishedProductBySlug(slug);
   if (!product) {
-    return { title: "Product Not Found" };
+    return {
+      title: "Product Not Found",
+      robots: { index: false, follow: false },
+    };
   }
 
+  const canonicalPath = `/products/${encodeURIComponent(product.slug)}`;
+  const description = getProductMetaDescription(product);
+  const titleParts = [product.name];
+  if (
+    product.modelNumber &&
+    !product.name.toLowerCase().includes(product.modelNumber.toLowerCase())
+  ) {
+    titleParts.push(product.modelNumber);
+  }
+  const pageTitle = titleParts.join(" — ");
+  const primaryImage = product.images[0]?.url
+    ? toAbsoluteUrl(product.images[0].url)
+    : undefined;
+
   return {
-    title: product.name,
-    description:
-      product.shortDescription ??
-      `${product.name} by ${product.brandName} in ${product.categoryName}.`,
+    title: pageTitle,
+    description,
+    alternates: {
+      canonical: canonicalPath,
+    },
+    openGraph: {
+      type: "website",
+      url: toAbsoluteUrl(canonicalPath),
+      title: `${pageTitle} | Gonal`,
+      description,
+      images: primaryImage
+        ? [
+            {
+              url: primaryImage,
+              alt: product.images[0]?.altText || product.name,
+            },
+          ]
+        : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${pageTitle} | Gonal`,
+      description,
+      images: primaryImage ? [primaryImage] : undefined,
+    },
   };
 }
 
@@ -32,10 +77,11 @@ export default async function ProductDetailPage({
 }) {
   const { slug } = await params;
 
-  // Run cached PDP lookup and cached catalogue list in parallel (eliminates serial waterfall)
-  const [product, allProducts] = await Promise.all([
+  // Run cached PDP lookup, catalogue list, and store brand in parallel
+  const [product, allProducts, brand] = await Promise.all([
     getPublishedProductBySlug(slug),
     getPublishedProducts(),
+    getPublishedStoreBrandConfig(),
   ]);
 
   if (!product) {
@@ -48,10 +94,18 @@ export default async function ProductDetailPage({
     )
     .slice(0, 4);
 
+  const productJsonLd = buildProductPageJsonLd(product, brand);
+
   return (
-    <ProductDetailClient
-      product={product}
-      similarProducts={similarProducts}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(productJsonLd) }}
+      />
+      <ProductDetailClient
+        product={product}
+        similarProducts={similarProducts}
+      />
+    </>
   );
 }

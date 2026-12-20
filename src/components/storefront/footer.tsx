@@ -109,6 +109,11 @@ export function StorefrontFooter({
           </h2>
           <ul className="space-y-2.5 text-sm text-ink-secondary">
             <li>
+              <Link href="/showroom-sakoli" className="hover:text-brand-primary">
+                Sakoli Showroom &amp; Delivery Areas
+              </Link>
+            </li>
+            <li>
               <Link href="/support" className="hover:text-brand-primary">
                 Delivery &amp; Installation Guidance
               </Link>

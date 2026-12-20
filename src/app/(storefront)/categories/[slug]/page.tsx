@@ -10,20 +10,77 @@ import {
 } from "@/lib/catalog/server";
 import { parseCatalogueSearchParams } from "@/lib/catalog/params";
 import { getCategoryFallbackImage } from "@/lib/homepage/types";
+import {
+  buildCategoryPageJsonLd,
+  getCategorySeoMetadata,
+  serializeJsonLd,
+  toAbsoluteUrl,
+} from "@/lib/seo/metadata";
 import { CatalogueBrowser } from "@/components/storefront/catalogue-browser";
 import { cn } from "@/lib/utils";
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
-  const { slug } = await params;
+  const [{ slug }, rawParams] = await Promise.all([params, searchParams]);
   const categories = await getPublicCategories();
   const category = categories.find((c) => c.slug === slug);
+  if (!category) {
+    return {
+      title: "Category Not Found",
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const parsed = parseCatalogueSearchParams(rawParams);
+  const activeSub = parsed.sub
+    ? category.subcategories.find(
+        (s) => s.isActive && s.slug === parsed.sub
+      ) ?? null
+    : null;
+
+  const hasDynamicFilters = Boolean(
+    parsed.brand ||
+      parsed.minPrice !== undefined ||
+      parsed.maxPrice !== undefined ||
+      parsed.inStockOnly ||
+      (parsed.sort && parsed.sort !== "newest") ||
+      parsed.q
+  );
+
+  const canonicalPath = activeSub
+    ? `/categories/${encodeURIComponent(category.slug)}?sub=${encodeURIComponent(activeSub.slug)}`
+    : `/categories/${encodeURIComponent(category.slug)}`;
+
+  const seo = getCategorySeoMetadata(category, activeSub);
+  const heroPhoto =
+    category.imageUrl || getCategoryFallbackImage(category.slug, category.name);
+  const ogImg = heroPhoto ? toAbsoluteUrl(heroPhoto) : undefined;
+
   return {
-    title: category ? category.name : "Category",
-    description: category?.tagline ?? undefined,
+    title: seo.title,
+    description: seo.description,
+    alternates: {
+      canonical: canonicalPath,
+    },
+    robots: hasDynamicFilters ? { index: false, follow: true } : undefined,
+    openGraph: {
+      type: "website",
+      url: toAbsoluteUrl(canonicalPath),
+      title: `${seo.title} | Gonal`,
+      description: seo.description,
+      images: ogImg ? [{ url: ogImg, alt: category.name }] : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${seo.title} | Gonal`,
+      description: seo.description,
+      images: ogImg ? [ogImg] : undefined,
+    },
   };
 }
 
@@ -50,11 +107,23 @@ export default async function CategoryDetailPage({
   }
 
   const activeSubcategories = category.subcategories.filter((s) => s.isActive);
+  const activeSub = activeFilters.sub
+    ? activeSubcategories.find((s) => s.slug === activeFilters.sub) ?? null
+    : null;
   const heroPhoto =
     category.imageUrl || getCategoryFallbackImage(category.slug, category.name);
+  const categoryJsonLd = buildCategoryPageJsonLd(
+    category,
+    catalogue.products,
+    activeSub
+  );
 
   return (
     <div className="mx-auto max-w-[1360px] space-y-6 px-3.5 py-5 sm:space-y-8 sm:px-4 sm:py-9 lg:px-6">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(categoryJsonLd) }}
+      />
       <div className="grid overflow-hidden rounded-2xl border border-line bg-surface lg:grid-cols-12">
         <div className="space-y-3 p-5 sm:p-7 lg:col-span-8">
           <nav
