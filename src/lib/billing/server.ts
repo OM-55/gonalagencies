@@ -623,6 +623,17 @@ export async function generateOrderInvoice(params: {
     already_existed: boolean;
   };
 
+  // Backfill invoice number onto any already-issued warranty cards for this order
+  try {
+    await service
+      .from("warranty_records")
+      .update({ invoice_number_snapshot: out.invoice_number })
+      .eq("order_id", order.id)
+      .is("invoice_number_snapshot", null);
+  } catch {
+    // Non-fatal if warranty table isn't populated yet
+  }
+
   return {
     ok: true,
     invoiceId: out.invoice_id,

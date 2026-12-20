@@ -93,13 +93,27 @@ export async function updateReturnRequestStatusAction(
 
   if (error) return { error: error.message, success: null };
 
-  // Keep order_status aligned when return is marked received/resolved
+  // Keep order_status aligned when return is marked received/resolved or rejected
   if (parsed.data.status === "received" || parsed.data.status === "resolved") {
     await service
       .from("orders")
       .update({ order_status: "returned" })
       .eq("id", prev.order_id)
       .in("order_status", ["delivered", "return_requested"]);
+  } else if (parsed.data.status === "rejected") {
+    const { count: remainingActive } = await service
+      .from("return_requests")
+      .select("id", { count: "exact", head: true })
+      .eq("order_id", prev.order_id)
+      .neq("status", "rejected");
+
+    if ((remainingActive ?? 0) === 0) {
+      await service
+        .from("orders")
+        .update({ order_status: "delivered" })
+        .eq("id", prev.order_id)
+        .eq("order_status", "return_requested");
+    }
   }
 
   await recordAuditLog({

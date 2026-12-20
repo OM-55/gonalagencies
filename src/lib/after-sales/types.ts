@@ -284,16 +284,35 @@ export const SERVICE_TIME_SLOTS = [
 
 /**
  * Pure helper to add N calendar months to an ISO YYYY-MM-DD date string.
+ * Clamps month-end dates safely (e.g. 2026-01-31 + 1 month -> 2026-02-28)
+ * and subtracts 1 day for non-clamped dates (2026-01-01 + 12 months -> 2026-12-31).
  */
 export function addMonthsToIsoDate(startIsoDate: string, months: number): string | null {
   if (!startIsoDate || months <= 0) return null;
   const parts = startIsoDate.slice(0, 10).split("-").map(Number);
   if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return null;
-  const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
-  d.setUTCMonth(d.getUTCMonth() + months);
-  // Subtract 1 day so a 12-month warranty starting Jan 1 ends Dec 31
-  d.setUTCDate(d.getUTCDate() - 1);
-  return d.toISOString().slice(0, 10);
+
+  const [year, monthOneBased, day] = parts;
+  const zeroBasedTargetMonth = monthOneBased - 1 + months;
+  const targetYear = year + Math.floor(zeroBasedTargetMonth / 12);
+  const targetMonth = ((zeroBasedTargetMonth % 12) + 12) % 12;
+
+  // Day 0 of (targetMonth + 1) yields the exact last day of targetMonth
+  const lastDayOfTargetMonth = new Date(
+    Date.UTC(targetYear, targetMonth + 1, 0)
+  ).getUTCDate();
+
+  if (day > lastDayOfTargetMonth) {
+    return new Date(
+      Date.UTC(targetYear, targetMonth, lastDayOfTargetMonth)
+    )
+      .toISOString()
+      .slice(0, 10);
+  }
+
+  const endDate = new Date(Date.UTC(targetYear, targetMonth, day));
+  endDate.setUTCDate(endDate.getUTCDate() - 1);
+  return endDate.toISOString().slice(0, 10);
 }
 
 /**
