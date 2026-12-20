@@ -6,6 +6,7 @@ import { z } from "zod";
 import { assertAdminActionRole, recordAuditLog } from "@/lib/auth/admin";
 import { CATALOG_CACHE_TAGS } from "@/lib/catalog/server";
 import { checkAndEmitInventoryAlerts } from "@/lib/notifications/service";
+import { upsertSeoRedirect } from "@/lib/seo/redirects";
 import { slugify, uploadValidatedImage } from "@/lib/storage/upload";
 import { createSupabaseServiceClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -62,6 +63,9 @@ const productSchema = z
       .union([z.literal(""), z.null(), z.coerce.number().min(0).max(100000)])
       .transform((v) => (v === "" || v === null ? null : Number(v))),
     pickupEligible: z.boolean().default(true),
+    seoTitle: z.string().trim().max(120).optional().nullable(),
+    seoDescription: z.string().trim().max(240).optional().nullable(),
+    ogImageUrl: z.string().trim().max(500).optional().nullable(),
     status: z.enum(["draft", "published", "archived"]).default("draft"),
     isFeatured: z.boolean().default(false),
     isBestseller: z.boolean().default(false),
@@ -80,6 +84,7 @@ function revalidateProductViews() {
   revalidatePath("/", "layout");
   revalidatePath("/products");
   revalidatePath("/search");
+  revalidatePath("/sitemap.xml");
   revalidatePath("/admin");
   revalidatePath("/admin/products");
 }
@@ -156,6 +161,9 @@ export async function upsertProductAction(
       customDeliveryFee:
         formData.get("customDeliveryFee")?.toString().trim() ?? "",
       pickupEligible: formData.get("pickupEligible") !== "false",
+      seoTitle: formData.get("seoTitle")?.toString() || null,
+      seoDescription: formData.get("seoDescription")?.toString() || null,
+      ogImageUrl: formData.get("ogImageUrl")?.toString() || null,
       status: formData.get("status")?.toString() || "draft",
       isFeatured: formData.get("isFeatured") === "true",
       isBestseller: formData.get("isBestseller") === "true",
@@ -207,6 +215,9 @@ export async function upsertProductAction(
       delivery_scope: parsed.data.deliveryScope,
       custom_delivery_fee: parsed.data.customDeliveryFee,
       pickup_eligible: parsed.data.pickupEligible,
+      seo_title: parsed.data.seoTitle || null,
+      seo_description: parsed.data.seoDescription || null,
+      og_image_url: parsed.data.ogImageUrl || null,
       status: parsed.data.status,
       is_featured: parsed.data.isFeatured,
       is_bestseller: parsed.data.isBestseller,
@@ -217,6 +228,12 @@ export async function upsertProductAction(
     let productId = parsed.data.id;
 
     if (productId) {
+      const { data: prevRow } = await supabase
+        .from("products")
+        .select("slug")
+        .eq("id", productId)
+        .maybeSingle();
+
       const { error } = await supabase
         .from("products")
         .update(productPayload)
@@ -230,6 +247,14 @@ export async function upsertProductAction(
               ? "Another product already uses this SKU or URL slug."
               : error.message,
         };
+      }
+
+      if (prevRow?.slug && prevRow.slug !== productPayload.slug) {
+        await upsertSeoRedirect({
+          oldPath: `/products/${prevRow.slug}`,
+          newPath: `/products/${productPayload.slug}`,
+          entityType: "product",
+        });
       }
     } else {
       const { data, error } = await supabase

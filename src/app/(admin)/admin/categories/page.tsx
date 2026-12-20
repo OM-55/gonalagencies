@@ -20,7 +20,7 @@ export default async function AdminCategoriesPage() {
       supabase
         .from("categories")
         .select(
-          "id, name, slug, tagline, description, image_url, icon_key, sort_order, is_active"
+          "id, name, slug, tagline, description, image_url, seo_title, seo_description, og_image_url, icon_key, sort_order, is_active"
         )
         .order("sort_order", { ascending: true })
         .order("name", { ascending: true }),

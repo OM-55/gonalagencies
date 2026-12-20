@@ -94,21 +94,23 @@ export function getCategorySeoMetadata(
   }
 
   const preset = CATEGORY_SEO_COPY[category.slug.toLowerCase()];
-  if (preset) {
-    return preset;
-  }
-
-  const fallbackDesc = category.tagline
-    ? `${category.tagline}. Shop ${category.name} at Gonal Showroom, Sakoli (near Bhandara) with transparent INR pricing, showroom pickup, and local delivery.`
-    : `Shop genuine ${category.name} at Gonal Showroom, Sakoli (near Bhandara, Maharashtra) with transparent INR pricing, brand warranty, and delivery across Sakoli, Bhandara & Nagpur.`;
+  const defaultTitle = preset?.title ?? `${category.name} — Gonal Showroom, Sakoli`;
+  const defaultDescription =
+    preset?.description ??
+    (category.tagline
+      ? `${category.tagline}. Shop ${category.name} at Gonal Showroom, Sakoli (near Bhandara) with transparent INR pricing, showroom pickup, and local delivery.`
+      : `Shop genuine ${category.name} at Gonal Showroom, Sakoli (near Bhandara, Maharashtra) with transparent INR pricing, brand warranty, and delivery across Sakoli, Bhandara & Nagpur.`);
 
   return {
-    title: `${category.name} — Gonal Showroom, Sakoli`,
-    description: fallbackDesc,
+    title: category.seoTitle?.trim() || defaultTitle,
+    description: category.seoDescription?.trim() || defaultDescription,
   };
 }
 
 export function getProductMetaDescription(product: ProductDetailData): string {
+  if (product.seoDescription?.trim()) {
+    return product.seoDescription.trim().slice(0, 165);
+  }
   const parts: string[] = [];
   if (product.shortDescription?.trim()) {
     parts.push(product.shortDescription.trim());

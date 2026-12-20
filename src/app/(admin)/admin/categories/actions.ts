@@ -4,6 +4,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 import { assertAdminActionRole, recordAuditLog } from "@/lib/auth/admin";
 import { CATALOG_CACHE_TAGS } from "@/lib/catalog/server";
+import { upsertSeoRedirect } from "@/lib/seo/redirects";
 import { slugify, uploadValidatedImage } from "@/lib/storage/upload";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -14,6 +15,9 @@ const categorySchema = z.object({
   tagline: z.string().trim().max(160).optional().nullable(),
   description: z.string().trim().max(1000).optional().nullable(),
   imageUrl: z.string().trim().optional().nullable(),
+  seoTitle: z.string().trim().max(120).optional().nullable(),
+  seoDescription: z.string().trim().max(240).optional().nullable(),
+  ogImageUrl: z.string().trim().max(500).optional().nullable(),
   iconKey: z
     .enum([
       "refrigerator",
@@ -40,6 +44,7 @@ function revalidateCategoryViews() {
   revalidateTag(CATALOG_CACHE_TAGS.categories);
   revalidatePath("/", "layout");
   revalidatePath("/products");
+  revalidatePath("/sitemap.xml");
   revalidatePath("/admin");
   revalidatePath("/admin/categories");
   revalidatePath("/admin/subcategories");
@@ -82,6 +87,9 @@ export async function upsertCategoryAction(
       tagline: formData.get("tagline")?.toString() || null,
       description: formData.get("description")?.toString() || null,
       imageUrl,
+      seoTitle: formData.get("seoTitle")?.toString() || null,
+      seoDescription: formData.get("seoDescription")?.toString() || null,
+      ogImageUrl: formData.get("ogImageUrl")?.toString() || null,
       iconKey: formData.get("iconKey")?.toString() || "appliance",
       sortOrder: formData.get("sortOrder") ?? 0,
       isActive: formData.get("isActive") === "true",
@@ -100,6 +108,9 @@ export async function upsertCategoryAction(
       tagline: parsed.data.tagline || null,
       description: parsed.data.description || null,
       image_url: parsed.data.imageUrl || null,
+      seo_title: parsed.data.seoTitle || null,
+      seo_description: parsed.data.seoDescription || null,
+      og_image_url: parsed.data.ogImageUrl || null,
       icon_key: parsed.data.iconKey,
       sort_order: parsed.data.sortOrder,
       is_active: parsed.data.isActive,
@@ -108,6 +119,12 @@ export async function upsertCategoryAction(
     const supabase = await createSupabaseServerClient();
 
     if (parsed.data.id) {
+      const { data: prevCat } = await supabase
+        .from("categories")
+        .select("slug")
+        .eq("id", parsed.data.id)
+        .maybeSingle();
+
       const { error } = await supabase
         .from("categories")
         .update(payload)
@@ -121,6 +138,14 @@ export async function upsertCategoryAction(
               ? "Another category already uses this slug."
               : error.message,
         };
+      }
+
+      if (prevCat?.slug && prevCat.slug !== resolvedSlug) {
+        await upsertSeoRedirect({
+          oldPath: `/categories/${prevCat.slug}`,
+          newPath: `/categories/${resolvedSlug}`,
+          entityType: "category",
+        });
       }
 
       await recordAuditLog({

@@ -23,6 +23,9 @@ export interface CategoryNavItem {
   slug: string;
   imageUrl: string | null;
   tagline: string | null;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+  ogImageUrl?: string | null;
   iconKey:
     | "refrigerator"
     | "washing-machine"

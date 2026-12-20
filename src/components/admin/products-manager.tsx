@@ -21,6 +21,7 @@ import {
   upsertProductAction,
 } from "@/app/(admin)/admin/products/actions";
 import { Badge } from "@/components/ui/badge";
+import { SeoSnippetFields } from "@/components/admin/seo-snippet-fields";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -69,6 +70,9 @@ export interface AdminProductRow {
   delivery_scope: "all_serviceable" | "local_only" | "pickup_only";
   custom_delivery_fee: number | null;
   pickup_eligible: boolean;
+  seo_title?: string | null;
+  seo_description?: string | null;
+  og_image_url?: string | null;
   status: "draft" | "published" | "archived";
   is_featured: boolean;
   is_bestseller: boolean;
@@ -696,6 +700,21 @@ export function ProductsManager({
                             Remove
                           </button>
                         </div>
+                        <Input
+                          value={img.altText}
+                          onChange={(e) =>
+                            setImages((prev) =>
+                              prev.map((item, i) =>
+                                i === idx
+                                  ? { ...item, altText: e.target.value }
+                                  : item
+                              )
+                            )
+                          }
+                          placeholder="Image alt text (SEO)"
+                          aria-label={`Image ${idx + 1} alt text`}
+                          className="h-8 text-[11px]"
+                        />
                       </div>
                     ))}
                   </div>
@@ -815,6 +834,20 @@ export function ProductsManager({
                   ))}
                 </div>
               </div>
+
+              <SeoSnippetFields
+                key={`prod-seo-${editing?.id ?? "new"}`}
+                pathPrefix="products"
+                slugPreview={editing?.slug ?? "product-url-slug"}
+                defaultTitle={editing?.name ?? "Product Name"}
+                defaultDescription={
+                  editing?.short_description ??
+                  "Auto-generated product description with INR price and Sakoli showroom availability."
+                }
+                initialSeoTitle={editing?.seo_title}
+                initialSeoDescription={editing?.seo_description}
+                initialOgImageUrl={editing?.og_image_url}
+              />
 
               <div className="flex flex-wrap gap-3">
                 <Button

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import {
   getPublishedProductBySlug,
   getPublishedProducts,
@@ -10,6 +10,7 @@ import {
   serializeJsonLd,
   toAbsoluteUrl,
 } from "@/lib/seo/metadata";
+import { resolveSeoRedirect } from "@/lib/seo/redirects";
 import { getPublishedStoreBrandConfig } from "@/lib/theme/server";
 import { ProductDetailClient } from "@/components/storefront/product-detail-client";
 
@@ -36,10 +37,9 @@ export async function generateMetadata({
   ) {
     titleParts.push(product.modelNumber);
   }
-  const pageTitle = titleParts.join(" — ");
-  const primaryImage = product.images[0]?.url
-    ? toAbsoluteUrl(product.images[0].url)
-    : undefined;
+  const pageTitle = product.seoTitle?.trim() || titleParts.join(" — ");
+  const ogSource = product.ogImageUrl?.trim() || product.images[0]?.url || null;
+  const primaryImage = ogSource ? toAbsoluteUrl(ogSource) : undefined;
 
   return {
     title: pageTitle,
@@ -85,6 +85,10 @@ export default async function ProductDetailPage({
   ]);
 
   if (!product) {
+    const redirectTarget = await resolveSeoRedirect(`/products/${slug}`);
+    if (redirectTarget && redirectTarget !== `/products/${slug}`) {
+      permanentRedirect(redirectTarget);
+    }
     notFound();
   }
 

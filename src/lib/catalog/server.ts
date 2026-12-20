@@ -81,6 +81,9 @@ export interface ProductDetailData {
   isClearance: boolean;
   images: ProductDetailImage[];
   specifications: ProductDetailSpec[];
+  seoTitle: string | null;
+  seoDescription: string | null;
+  ogImageUrl: string | null;
   createdAt: string;
 }
 
@@ -115,6 +118,9 @@ interface RawCategoryRow {
   slug: string;
   tagline: string | null;
   image_url: string | null;
+  seo_title?: string | null;
+  seo_description?: string | null;
+  og_image_url?: string | null;
   icon_key: string | null;
   is_active: boolean;
   sort_order: number;
@@ -138,7 +144,7 @@ const fetchPublicCategoriesCached = unstable_cache(
       const { data, error } = await client
         .from("categories")
         .select(
-          "id, name, slug, tagline, image_url, icon_key, is_active, sort_order, subcategories(id, name, slug, is_active, sort_order)"
+          "id, name, slug, tagline, image_url, seo_title, seo_description, og_image_url, icon_key, is_active, sort_order, subcategories(id, name, slug, is_active, sort_order)"
         )
         .eq("is_active", true)
         .order("sort_order", { ascending: true })
@@ -154,6 +160,9 @@ const fetchPublicCategoriesCached = unstable_cache(
         slug: cat.slug,
         tagline: cat.tagline,
         imageUrl: cat.image_url,
+        seoTitle: cat.seo_title ?? null,
+        seoDescription: cat.seo_description ?? null,
+        ogImageUrl: cat.og_image_url ?? null,
         iconKey: toIconKey(cat.icon_key),
         isActive: cat.is_active,
         subcategories: (cat.subcategories ?? [])
@@ -228,6 +237,9 @@ interface RawProductRow {
   subcategory_id?: string | null;
   brand_name_snapshot: string;
   model_number: string | null;
+  seo_title?: string | null;
+  seo_description?: string | null;
+  og_image_url?: string | null;
   sku: string;
   selling_price: number | string;
   mrp: number | string;
@@ -445,6 +457,9 @@ function mapProductRowToDetail(row: RawProductRow): ProductDetailData {
       specValue: s.spec_value,
       isHighlight: s.is_highlight,
     })),
+    seoTitle: row.seo_title ?? null,
+    seoDescription: row.seo_description ?? null,
+    ogImageUrl: row.og_image_url ?? null,
     createdAt: row.created_at,
   };
 }
@@ -463,6 +478,7 @@ const PRODUCT_LIST_SELECT = `
 const PRODUCT_DETAIL_SELECT = `
   id, slug, name, brand_name_snapshot, model_number, sku, selling_price, mrp,
   short_description, description, warranty_summary, delivery_info, installation_info,
+  seo_title, seo_description, og_image_url,
   is_featured, is_bestseller, is_new_arrival, is_clearance, created_at,
   categories(name, slug),
   subcategories(name, slug),

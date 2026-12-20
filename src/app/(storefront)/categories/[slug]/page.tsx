@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import {
   getPublicBrands,
@@ -16,6 +16,7 @@ import {
   serializeJsonLd,
   toAbsoluteUrl,
 } from "@/lib/seo/metadata";
+import { resolveSeoRedirect } from "@/lib/seo/redirects";
 import { CatalogueBrowser } from "@/components/storefront/catalogue-browser";
 import { cn } from "@/lib/utils";
 
@@ -58,7 +59,9 @@ export async function generateMetadata({
 
   const seo = getCategorySeoMetadata(category, activeSub);
   const heroPhoto =
-    category.imageUrl || getCategoryFallbackImage(category.slug, category.name);
+    category.ogImageUrl?.trim() ||
+    category.imageUrl ||
+    getCategoryFallbackImage(category.slug, category.name);
   const ogImg = heroPhoto ? toAbsoluteUrl(heroPhoto) : undefined;
 
   return {
@@ -103,6 +106,10 @@ export default async function CategoryDetailPage({
 
   const category = categories.find((c) => c.slug === slug);
   if (!category) {
+    const redirectTarget = await resolveSeoRedirect(`/categories/${slug}`);
+    if (redirectTarget && redirectTarget !== `/categories/${slug}`) {
+      permanentRedirect(redirectTarget);
+    }
     notFound();
   }
 

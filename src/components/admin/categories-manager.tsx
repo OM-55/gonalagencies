@@ -17,6 +17,7 @@ import {
   upsertCategoryAction,
 } from "@/app/(admin)/admin/categories/actions";
 import { Badge } from "@/components/ui/badge";
+import { SeoSnippetFields } from "@/components/admin/seo-snippet-fields";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -34,6 +35,9 @@ export interface AdminCategoryRow {
   tagline: string | null;
   description: string | null;
   image_url: string | null;
+  seo_title?: string | null;
+  seo_description?: string | null;
+  og_image_url?: string | null;
   icon_key: string;
   sort_order: number;
   is_active: boolean;
@@ -281,6 +285,24 @@ export function CategoriesManager({
                   className="block w-full rounded-token-md border border-line bg-canvas p-2 text-xs text-ink-secondary"
                 />
               </div>
+
+              <SeoSnippetFields
+                key={`cat-seo-${editing?.id ?? "new"}`}
+                pathPrefix="categories"
+                slugPreview={editing?.slug ?? "category-slug"}
+                defaultTitle={
+                  editing?.name
+                    ? `${editing.name} — Gonal Showroom, Sakoli`
+                    : "Category Name — Gonal Showroom, Sakoli"
+                }
+                defaultDescription={
+                  editing?.tagline ??
+                  "Shop genuine home appliances at Gonal Showroom, Sakoli (near Bhandara, Maharashtra) with brand warranty and local delivery."
+                }
+                initialSeoTitle={editing?.seo_title}
+                initialSeoDescription={editing?.seo_description}
+                initialOgImageUrl={editing?.og_image_url}
+              />
 
               <div className="flex flex-wrap gap-2 pt-2">
                 <Button type="submit" variant="accent" disabled={isPending}>
