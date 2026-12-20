@@ -16,7 +16,9 @@ import {
   Truck,
 } from "lucide-react";
 import { getAdminCatalogMetrics } from "@/lib/catalog/server";
+import { getAdminOperationsDashboardData } from "@/lib/after-sales/server";
 import { getAdminOpsDashboardMetrics } from "@/lib/inventory/server";
+import { getAdminSupportQueue } from "@/lib/support/server";
 import { formatOrderDateTimeIST } from "@/lib/orders/constants";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,9 +32,11 @@ import {
 import { formatINR } from "@/lib/utils";
 
 async function AdminOperationsAndMetrics() {
-  const [catalog, ops] = await Promise.all([
+  const [catalog, ops, afterSales, support] = await Promise.all([
     getAdminCatalogMetrics(),
     getAdminOpsDashboardMetrics(),
+    getAdminOperationsDashboardData(),
+    getAdminSupportQueue(),
   ]);
 
   return (
@@ -92,6 +96,88 @@ async function AdminOperationsAndMetrics() {
               value: ops.outOfStockCount,
               href: "/admin/inventory?filter=out",
               danger: ops.outOfStockCount > 0,
+            },
+          ].map((stat) => (
+            <Link
+              key={stat.label}
+              href={stat.href}
+              className="group block rounded-token-lg border border-line bg-surface p-3.5 transition-colors hover:border-brand-primary/50"
+            >
+              <p className="text-[11px] font-semibold text-ink-secondary group-hover:text-brand-primary">
+                {stat.label}
+              </p>
+              <p className="price-numeric mt-1 flex items-center gap-1.5 font-display text-2xl font-bold text-ink-primary">
+                <span>{stat.value}</span>
+                {stat.danger && (
+                  <AlertTriangle
+                    className="h-4 w-4 text-status-danger"
+                    aria-hidden="true"
+                  />
+                )}
+                {!stat.danger && stat.warn && (
+                  <AlertTriangle
+                    className="h-4 w-4 text-status-warning"
+                    aria-hidden="true"
+                  />
+                )}
+              </p>
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      {/* Customer Support & After-Sales Operations Strip (M13.6) */}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-sm font-bold uppercase tracking-[0.14em] text-ink-secondary">
+            Customer Support, Billing &amp; After-Sales
+          </h2>
+          <div className="flex gap-2">
+            <Button asChild size="sm" variant="outline">
+              <Link href="/admin/billing">Billing &amp; Invoices</Link>
+            </Button>
+            <Button asChild size="sm" variant="outline">
+              <Link href="/admin/operations">Open Operations Desk</Link>
+            </Button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {[
+            {
+              label: "Open Tickets",
+              value: support.openTicketsCount,
+              href: "/admin/operations?tab=tickets",
+              warn: support.openTicketsCount > 0,
+            },
+            {
+              label: "Pending Returns",
+              value: afterSales.kpis.pendingReturns,
+              href: "/admin/operations?tab=returns",
+              warn: afterSales.kpis.pendingReturns > 0,
+            },
+            {
+              label: "Warranty Claims",
+              value: afterSales.kpis.openWarrantyClaims,
+              href: "/admin/operations?tab=warranties",
+              warn: afterSales.kpis.openWarrantyClaims > 0,
+            },
+            {
+              label: "Installations",
+              value: afterSales.kpis.openInstallations,
+              href: "/admin/operations?tab=installations",
+            },
+            {
+              label: "Invoice Failures",
+              value: afterSales.kpis.failedInvoices,
+              href: "/admin/billing",
+              danger: afterSales.kpis.failedInvoices > 0,
+            },
+            {
+              label: "Resolved Cases",
+              value:
+                afterSales.kpis.resolvedRecent + support.resolvedTicketsCount,
+              href: "/admin/operations",
             },
           ].map((stat) => (
             <Link

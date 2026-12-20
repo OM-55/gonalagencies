@@ -11,18 +11,29 @@ import {
   Wrench,
 } from "lucide-react";
 import { getPublishedStoreBrandConfig } from "@/lib/theme/server";
+import { getCustomerSession } from "@/lib/auth/customer";
+import { SupportCentreClient } from "@/components/storefront/support/support-centre-client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
 export const metadata: Metadata = {
   title: "Showroom & Customer Support — Sakoli",
   description:
-    "Get pre-purchase advice, brand installation guidance, manufacturer warranty details, and showroom contact information for Gonal Showroom, Sakoli (near Bhandara, Maharashtra).",
+    "Raise or track a customer support ticket, get pre-purchase advice, brand installation guidance, manufacturer warranty details, and showroom contact information for Gonal Showroom, Sakoli (near Bhandara, Maharashtra).",
   alternates: { canonical: "/support" },
 };
 
-export default async function SupportPage() {
-  const brand = await getPublishedStoreBrandConfig();
+export default async function SupportPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ order?: string }>;
+}) {
+  const [brand, customer, params] = await Promise.all([
+    getPublishedStoreBrandConfig(),
+    getCustomerSession(),
+    searchParams,
+  ]);
+  const initialOrderNumber = params.order?.trim().toUpperCase() ?? "";
 
   return (
     <div className="mx-auto max-w-[1100px] space-y-10 px-4 py-10 lg:px-6">
@@ -37,6 +48,13 @@ export default async function SupportPage() {
           Clear, honest help before and after buying your home appliances.
         </p>
       </div>
+
+      {/* Interactive Online Support Desk (Registered & Guest) */}
+      <SupportCentreClient
+        initialOrderNumber={initialOrderNumber}
+        initialName={customer?.fullName ?? ""}
+        initialEmail={customer?.email ?? ""}
+      />
 
       <div className="grid gap-5 md:grid-cols-2">
         <Card className="space-y-4 p-6">

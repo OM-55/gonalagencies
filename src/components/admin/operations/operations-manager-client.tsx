@@ -9,6 +9,7 @@ import {
   Boxes,
   CheckCircle2,
   ExternalLink,
+  Headphones,
   Loader2,
   RotateCcw,
   Search,
@@ -40,6 +41,11 @@ import {
   type WarrantyClaimRecord,
   type WarrantyRecord,
 } from "@/lib/after-sales/types";
+import type {
+  AdminStaffOption,
+  SupportTicketRecord,
+} from "@/lib/support/types";
+import { SupportTicketsPanel } from "./support-tickets-panel";
 import { formatOrderDateTimeIST } from "@/lib/orders/constants";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -51,6 +57,8 @@ const EMPTY: OperationsActionResult = { error: null, success: null };
 
 export function OperationsManagerClient({
   initialTab,
+  tickets,
+  staffOptions,
   returns,
   warranties,
   warrantyClaims,
@@ -58,12 +66,15 @@ export function OperationsManagerClient({
   kpis,
   isOwnerOrManager,
 }: {
-  initialTab: "returns" | "warranties" | "installations";
+  initialTab: "tickets" | "returns" | "warranties" | "installations";
+  tickets: SupportTicketRecord[];
+  staffOptions: AdminStaffOption[];
   returns: ReturnRequestRecord[];
   warranties: WarrantyRecord[];
   warrantyClaims: WarrantyClaimRecord[];
   serviceRequests: ServiceRequestRecord[];
   kpis: {
+    openTickets: number;
     pendingReturns: number;
     openWarrantyClaims: number;
     openInstallations: number;
@@ -72,12 +83,14 @@ export function OperationsManagerClient({
   };
   isOwnerOrManager: boolean;
 }) {
-  const [tab, setTab] = React.useState<"returns" | "warranties" | "installations">(
-    initialTab
-  );
+  const [tab, setTab] = React.useState<
+    "tickets" | "returns" | "warranties" | "installations"
+  >(initialTab);
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("all");
   const [reminderMsg, setReminderMsg] = React.useState<OperationsActionResult>(EMPTY);
+  const [ticketFeedback, setTicketFeedback] =
+    React.useState<OperationsActionResult>(EMPTY);
   const [isSendingReminders, startReminderTransition] = React.useTransition();
 
   const [retStatusState, retStatusAction, isUpdatingRet] = React.useActionState(
@@ -106,6 +119,7 @@ export function OperationsManagerClient({
   );
 
   const feedbackError =
+    ticketFeedback.error ||
     retStatusState.error ||
     retStockState.error ||
     refundState.error ||
@@ -114,6 +128,7 @@ export function OperationsManagerClient({
     srvState.error ||
     reminderMsg.error;
   const feedbackSuccess =
+    ticketFeedback.success ||
     retStatusState.success ||
     retStockState.success ||
     refundState.success ||
@@ -219,8 +234,25 @@ export function OperationsManagerClient({
         </Button>
       </div>
 
-      {/* KPI Operational Indicators */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      {/* KPI Operational Indicators (All 6 M13.6 Queues) */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <button
+          type="button"
+          onClick={() => {
+            setTab("tickets");
+            setStatusFilter("all");
+          }}
+          className="rounded-token-lg border border-line bg-surface p-3.5 text-left transition-colors hover:border-brand-primary/50"
+        >
+          <p className="text-xs font-medium text-ink-secondary">Open Tickets</p>
+          <p className="price-numeric mt-1 flex items-center gap-1.5 font-display text-2xl font-bold text-ink-primary">
+            <span>{kpis.openTickets}</span>
+            {kpis.openTickets > 0 && (
+              <AlertTriangle className="h-4 w-4 text-status-warning" />
+            )}
+          </p>
+        </button>
+
         <button
           type="button"
           onClick={() => {
@@ -309,6 +341,7 @@ export function OperationsManagerClient({
         <div className="flex flex-wrap gap-1.5">
           {(
             [
+              ["tickets", `Support Tickets (${tickets.length})`, Headphones],
               ["returns", `Returns & Refunds (${returns.length})`, RotateCcw],
               [
                 "warranties",
@@ -352,6 +385,17 @@ export function OperationsManagerClient({
           />
         </div>
       </div>
+
+      {/* TAB 0: CUSTOMER SUPPORT TICKETS */}
+      {tab === "tickets" && (
+        <SupportTicketsPanel
+          tickets={tickets}
+          staffOptions={staffOptions}
+          searchQuery={search}
+          isOwnerOrManager={isOwnerOrManager}
+          onFeedback={setTicketFeedback}
+        />
+      )}
 
       {/* TAB 1: RETURNS, REPLACEMENTS & MANUAL REFUNDS */}
       {tab === "returns" && (

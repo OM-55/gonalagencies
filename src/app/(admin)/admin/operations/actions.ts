@@ -4,6 +4,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 import { assertAdminActionRole, recordAuditLog } from "@/lib/auth/admin";
 import { CATALOG_CACHE_TAGS } from "@/lib/catalog/server";
+import { emitAdminAlert } from "@/lib/notifications/service";
 import { createSupabaseServiceClient } from "@/lib/supabase/admin";
 import {
   ensureOrderWarrantiesCreated,
@@ -537,4 +538,210 @@ export async function updateServiceRequestAction(
   revalidatePath("/admin/operations");
   revalidatePath("/account/after-sales");
   return { error: null, success: "Installation / service request updated." };
+}
+
+const updateTicketSchema = z.object({
+  ticketId: z.string().uuid(),
+  status: z.enum([
+    "open",
+    "in_progress",
+    "awaiting_customer",
+    "escalated",
+    "resolved",
+    "closed",
+  ]),
+  priority: z.enum(["low", "normal", "high", "urgent"]),
+  assignedTo: z.string().uuid().optional().or(z.literal("")),
+});
+
+export async function updateSupportTicketAction(
+  _prev: OperationsActionResult,
+  formData: FormData
+): Promise<OperationsActionResult> {
+  let session;
+  try {
+    session = await assertAdminActionRole(["owner", "manager", "staff"]);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Unauthorized.", success: null };
+  }
+
+  const parsed = updateTicketSchema.safeParse({
+    ticketId: formData.get("ticketId"),
+    status: formData.get("status"),
+    priority: formData.get("priority"),
+    assignedTo: formData.get("assignedTo") ?? "",
+  });
+
+  if (!parsed.success) {
+    return {
+      error: parsed.error.issues[0]?.message ?? "Invalid ticket update.",
+      success: null,
+    };
+  }
+
+  const isOwnerOrManager = session.roles.some(
+    (r) => r === "owner" || r === "manager"
+  );
+  if (!isOwnerOrManager && parsed.data.status === "closed") {
+    return {
+      error: "Only Store Owners and Managers can close tickets permanently.",
+      success: null,
+    };
+  }
+
+  const service = createSupabaseServiceClient();
+  const { data: prev } = await service
+    .from("support_tickets")
+    .select("id, ticket_number, status, priority, subject")
+    .eq("id", parsed.data.ticketId)
+    .maybeSingle();
+
+  if (!prev) return { error: "Support ticket not found.", success: null };
+
+  let assignedName: string | null = null;
+  const assignedToId = parsed.data.assignedTo || null;
+  if (assignedToId) {
+    const { data: prof } = await service
+      .from("profiles")
+      .select("full_name, email")
+      .eq("id", assignedToId)
+      .maybeSingle();
+    assignedName = prof?.full_name?.trim() || prof?.email || null;
+  }
+
+  const nowIso = new Date().toISOString();
+  const { error } = await service
+    .from("support_tickets")
+    .update({
+      status: parsed.data.status,
+      priority: parsed.data.priority,
+      assigned_to: assignedToId,
+      assigned_to_name: assignedName,
+      escalated_at: parsed.data.status === "escalated" ? nowIso : undefined,
+      resolved_at: parsed.data.status === "resolved" ? nowIso : undefined,
+      closed_at: parsed.data.status === "closed" ? nowIso : undefined,
+    })
+    .eq("id", prev.id);
+
+  if (error) return { error: error.message, success: null };
+
+  if (parsed.data.status === "escalated" && prev.status !== "escalated") {
+    await emitAdminAlert({
+      alertType: "admin.ticket_escalated",
+      idempotencyKey: `adm:tkt_esc:${prev.id}:${Date.now()}`,
+      severity: "critical",
+      title: `Escalated Ticket: ${prev.ticket_number}`,
+      message: `${prev.subject} — escalated by ${session.email}`,
+      entityType: "support_ticket",
+      entityId: prev.id,
+      actionHref: "/admin/operations?tab=tickets",
+    });
+  }
+
+  await recordAuditLog({
+    actorId: session.userId,
+    actorEmail: session.email,
+    action: "support.ticket_updated",
+    entityType: "support_ticket",
+    entityId: prev.id,
+    beforeData: { status: prev.status, priority: prev.priority },
+    afterData: {
+      status: parsed.data.status,
+      priority: parsed.data.priority,
+      assigned_to: assignedToId,
+    },
+  });
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/operations");
+  revalidatePath("/account/support");
+
+  return {
+    error: null,
+    success: `Ticket ${prev.ticket_number} updated (${parsed.data.status.replace(/_/g, " ")}).`,
+  };
+}
+
+const adminReplySchema = z.object({
+  ticketId: z.string().uuid(),
+  body: z.string().trim().min(2, "Enter a message.").max(2000),
+  isInternalNote: z.boolean().default(false),
+});
+
+export async function replySupportTicketAction(
+  _prev: OperationsActionResult,
+  formData: FormData
+): Promise<OperationsActionResult> {
+  let session;
+  try {
+    session = await assertAdminActionRole(["owner", "manager", "staff"]);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Unauthorized.", success: null };
+  }
+
+  const parsed = adminReplySchema.safeParse({
+    ticketId: formData.get("ticketId"),
+    body: formData.get("body"),
+    isInternalNote: formData.get("isInternalNote") === "on",
+  });
+
+  if (!parsed.success) {
+    return {
+      error: parsed.error.issues[0]?.message ?? "Enter a reply message.",
+      success: null,
+    };
+  }
+
+  const service = createSupabaseServiceClient();
+  const { data: ticket } = await service
+    .from("support_tickets")
+    .select("id, ticket_number, status")
+    .eq("id", parsed.data.ticketId)
+    .maybeSingle();
+
+  if (!ticket) return { error: "Support ticket not found.", success: null };
+
+  const { error: msgErr } = await service
+    .from("support_ticket_messages")
+    .insert({
+      ticket_id: ticket.id,
+      sender_role: "admin",
+      sender_id: session.userId,
+      sender_name: session.fullName || session.email,
+      body: parsed.data.body,
+      is_internal_note: parsed.data.isInternalNote,
+    });
+
+  if (msgErr) return { error: msgErr.message, success: null };
+
+  if (!parsed.data.isInternalNote) {
+    await service
+      .from("support_tickets")
+      .update({
+        status: ticket.status === "open" ? "in_progress" : ticket.status,
+        last_message_at: new Date().toISOString(),
+      })
+      .eq("id", ticket.id);
+  }
+
+  await recordAuditLog({
+    actorId: session.userId,
+    actorEmail: session.email,
+    action: parsed.data.isInternalNote
+      ? "support.internal_note_added"
+      : "support.reply_posted",
+    entityType: "support_ticket",
+    entityId: ticket.id,
+    afterData: { is_internal_note: parsed.data.isInternalNote },
+  });
+
+  revalidatePath("/admin/operations");
+  revalidatePath("/account/support");
+
+  return {
+    error: null,
+    success: parsed.data.isInternalNote
+      ? `Internal staff note saved on ${ticket.ticket_number}.`
+      : `Reply sent to customer on ${ticket.ticket_number}.`,
+  };
 }

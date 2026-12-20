@@ -22,7 +22,9 @@ export type AdminAlertEventKey =
   | "admin.invoice_failed"
   | "admin.return_requested"
   | "admin.warranty_claim"
-  | "admin.installation_requested";
+  | "admin.installation_requested"
+  | "admin.new_ticket"
+  | "admin.ticket_escalated";
 
 export type NotificationEventKey =
   | CustomerNotificationEventKey

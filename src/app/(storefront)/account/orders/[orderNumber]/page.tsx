@@ -114,12 +114,19 @@ export default async function CustomerOrderDetailPage({
             </p>
           </div>
 
-          <Button asChild variant="outline" size="sm">
-            <Link href="/account/orders">
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              <span>All Orders</span>
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/support?order=${encodeURIComponent(order.orderNumber)}`}>
+                <span>Need Help? Raise Ticket</span>
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/account/orders">
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <span>All Orders</span>
+              </Link>
+            </Button>
+          </div>
         </div>
       </div>
 
