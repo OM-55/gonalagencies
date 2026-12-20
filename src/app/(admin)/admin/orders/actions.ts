@@ -15,6 +15,7 @@ import {
 } from "@/lib/orders/constants";
 import { getPaymentAdapter } from "@/lib/payments/registry";
 import { maybeAutoGenerateInvoiceOnDelivery } from "@/lib/billing/server";
+import { ensureOrderWarrantiesCreated } from "@/lib/after-sales/server";
 import {
   dispatchCustomerOrderNotification,
   emitAdminAlert,
@@ -200,7 +201,11 @@ export async function updateAdminOrderStatusAction(
         );
       }
       if (nextStatus === "delivered") {
-        tasks.push(maybeAutoGenerateInvoiceOnDelivery(orderId, session.userId));
+        tasks.push(
+          maybeAutoGenerateInvoiceOnDelivery(orderId, session.userId).then(() =>
+            ensureOrderWarrantiesCreated(orderId).then(() => undefined)
+          )
+        );
       }
       await Promise.all(tasks);
     });
@@ -514,7 +519,11 @@ export async function updateOrderDeliveryAction(
     }
 
     if (deliveryStatus === "delivered" || deliveryStatus === "picked_up") {
-      tasks.push(maybeAutoGenerateInvoiceOnDelivery(orderId, session.userId));
+      tasks.push(
+        maybeAutoGenerateInvoiceOnDelivery(orderId, session.userId).then(() =>
+          ensureOrderWarrantiesCreated(orderId).then(() => undefined)
+        )
+      );
     }
 
     await Promise.all(tasks);

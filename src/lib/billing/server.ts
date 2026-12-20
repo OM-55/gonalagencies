@@ -43,6 +43,8 @@ interface RawBillingSettingsRow {
   invoice_footer_notes?: string | null;
   bank_details_text?: string | null;
   authorized_signatory_name?: string | null;
+  default_return_window_days?: number | null;
+  warranty_start_policy?: string | null;
   updated_at?: string | null;
 }
 
@@ -118,6 +120,17 @@ function mapBillingSettings(row: RawBillingSettingsRow | null): BillingSettingsR
     invoiceFooterNotes: row.invoice_footer_notes ?? null,
     bankDetailsText: row.bank_details_text ?? null,
     authorizedSignatoryName: row.authorized_signatory_name ?? null,
+    defaultReturnWindowDays:
+      row.default_return_window_days !== null &&
+      row.default_return_window_days !== undefined
+        ? Number(row.default_return_window_days)
+        : 7,
+    warrantyStartPolicy:
+      row.warranty_start_policy === "delivery_date" ||
+      row.warranty_start_policy === "invoice_date" ||
+      row.warranty_start_policy === "order_date"
+        ? row.warranty_start_policy
+        : "invoice_then_delivery",
     updatedAt: row.updated_at ?? undefined,
   };
 }

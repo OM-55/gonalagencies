@@ -31,6 +31,12 @@ export interface BillingSettingsRecord {
   invoiceFooterNotes: string | null;
   bankDetailsText: string | null;
   authorizedSignatoryName: string | null;
+  defaultReturnWindowDays: number;
+  warrantyStartPolicy:
+    | "invoice_then_delivery"
+    | "delivery_date"
+    | "invoice_date"
+    | "order_date";
   updatedAt?: string;
 }
 
@@ -403,4 +409,6 @@ export const DEFAULT_BILLING_SETTINGS: BillingSettingsRecord = {
     "Thank you for shopping with Gonal Showroom, Sakoli. Retain this bill for warranty and service assistance.",
   bankDetailsText: null,
   authorizedSignatoryName: null,
+  defaultReturnWindowDays: 7,
+  warrantyStartPolicy: "invoice_then_delivery",
 };

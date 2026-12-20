@@ -70,6 +70,32 @@ const productSchema = z
       .transform((v) =>
         v === "" || v === null || v === undefined ? null : Number(v)
       ),
+    isReturnable: z.boolean().default(true),
+    returnWindowDays: z
+      .union([z.literal(""), z.null(), z.coerce.number().int().min(0).max(365)])
+      .optional()
+      .transform((v) =>
+        v === "" || v === null || v === undefined ? null : Number(v)
+      ),
+    warrantyDurationMonths: z
+      .union([z.literal(""), z.null(), z.coerce.number().int().min(0).max(240)])
+      .optional()
+      .transform((v) =>
+        v === "" || v === null || v === undefined ? null : Number(v)
+      ),
+    warrantyType: z
+      .enum(["none", "manufacturer", "seller", "manufacturer_and_seller"])
+      .default("manufacturer"),
+    warrantyProvider: z.string().trim().max(120).optional().nullable(),
+    installationMode: z
+      .enum(["not_required", "brand_authorized", "showroom_technician", "optional"])
+      .default("not_required"),
+    installationFee: z
+      .union([z.literal(""), z.null(), z.coerce.number().min(0).max(50000)])
+      .optional()
+      .transform((v) =>
+        v === "" || v === null || v === undefined ? null : Number(v)
+      ),
     seoTitle: z.string().trim().max(120).optional().nullable(),
     seoDescription: z.string().trim().max(240).optional().nullable(),
     ogImageUrl: z.string().trim().max(500).optional().nullable(),
@@ -170,6 +196,16 @@ export async function upsertProductAction(
       pickupEligible: formData.get("pickupEligible") !== "false",
       hsnCode: formData.get("hsnCode")?.toString().trim() || null,
       gstRate: formData.get("gstRate")?.toString().trim() ?? "",
+      isReturnable: formData.get("isReturnable") !== "false",
+      returnWindowDays: formData.get("returnWindowDays")?.toString().trim() ?? "",
+      warrantyDurationMonths:
+        formData.get("warrantyDurationMonths")?.toString().trim() ?? "",
+      warrantyType: formData.get("warrantyType")?.toString() || "manufacturer",
+      warrantyProvider:
+        formData.get("warrantyProvider")?.toString().trim() || null,
+      installationMode:
+        formData.get("installationMode")?.toString() || "not_required",
+      installationFee: formData.get("installationFee")?.toString().trim() ?? "",
       seoTitle: formData.get("seoTitle")?.toString() || null,
       seoDescription: formData.get("seoDescription")?.toString() || null,
       ogImageUrl: formData.get("ogImageUrl")?.toString() || null,
@@ -226,6 +262,13 @@ export async function upsertProductAction(
       pickup_eligible: parsed.data.pickupEligible,
       hsn_code: parsed.data.hsnCode || null,
       gst_rate: parsed.data.gstRate,
+      is_returnable: parsed.data.isReturnable,
+      return_window_days: parsed.data.returnWindowDays,
+      warranty_duration_months: parsed.data.warrantyDurationMonths,
+      warranty_type: parsed.data.warrantyType,
+      warranty_provider: parsed.data.warrantyProvider || null,
+      installation_mode: parsed.data.installationMode,
+      installation_fee: parsed.data.installationFee,
       seo_title: parsed.data.seoTitle || null,
       seo_description: parsed.data.seoDescription || null,
       og_image_url: parsed.data.ogImageUrl || null,

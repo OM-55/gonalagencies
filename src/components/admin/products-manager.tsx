@@ -72,6 +72,17 @@ export interface AdminProductRow {
   pickup_eligible: boolean;
   hsn_code?: string | null;
   gst_rate?: number | null;
+  is_returnable?: boolean;
+  return_window_days?: number | null;
+  warranty_duration_months?: number | null;
+  warranty_type?: "none" | "manufacturer" | "seller" | "manufacturer_and_seller";
+  warranty_provider?: string | null;
+  installation_mode?:
+    | "not_required"
+    | "brand_authorized"
+    | "showroom_technician"
+    | "optional";
+  installation_fee?: number | null;
   seo_title?: string | null;
   seo_description?: string | null;
   og_image_url?: string | null;
@@ -190,6 +201,7 @@ export function ProductsManager({
       "isNewArrival",
       "isClearance",
       "pickupEligible",
+      "isReturnable",
     ]) {
       formData.set(flag, formData.get(flag) === "on" ? "true" : "false");
     }
@@ -643,6 +655,144 @@ export function ProductsManager({
                     />
                   </div>
                 </div>
+              </div>
+
+              {/* After-Sales: Return, Warranty & Installation Configuration */}
+              <div className="space-y-3 rounded-token-md border border-line bg-canvas p-4">
+                <div>
+                  <p className="text-sm font-semibold text-ink-primary">
+                    Return Window, Warranty &amp; Installation Rules
+                  </p>
+                  <p className="text-xs text-ink-secondary">
+                    Do not invent manufacturer warranty durations — enter only
+                    verified brand/showroom terms. Leave Return Window blank to
+                    use the store default (7 days).
+                  </p>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-ink-primary">
+                      Warranty Type
+                    </label>
+                    <select
+                      name="warrantyType"
+                      defaultValue={editing?.warranty_type ?? "manufacturer"}
+                      className="min-h-[44px] w-full rounded-token-md border border-line bg-surface px-3 text-sm text-ink-primary"
+                    >
+                      <option value="manufacturer">Manufacturer Warranty</option>
+                      <option value="seller">Seller (Showroom) Warranty</option>
+                      <option value="manufacturer_and_seller">
+                        Manufacturer + Seller Warranty
+                      </option>
+                      <option value="none">No Warranty</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-ink-primary">
+                      Warranty Duration (Months, optional)
+                    </label>
+                    <Input
+                      name="warrantyDurationMonths"
+                      type="number"
+                      min={0}
+                      max={240}
+                      defaultValue={
+                        editing?.warranty_duration_months !== null &&
+                        editing?.warranty_duration_months !== undefined
+                          ? editing.warranty_duration_months
+                          : ""
+                      }
+                      placeholder="e.g. 12, 24"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-ink-primary">
+                      Warranty Provider (optional)
+                    </label>
+                    <Input
+                      name="warrantyProvider"
+                      defaultValue={editing?.warranty_provider ?? ""}
+                      placeholder="e.g. Samsung India / Gonal"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-ink-primary">
+                      Installation Availability
+                    </label>
+                    <select
+                      name="installationMode"
+                      defaultValue={editing?.installation_mode ?? "not_required"}
+                      className="min-h-[44px] w-full rounded-token-md border border-line bg-surface px-3 text-sm text-ink-primary"
+                    >
+                      <option value="not_required">
+                        Not Required (Plug &amp; Play)
+                      </option>
+                      <option value="brand_authorized">
+                        Brand-Authorized Technician
+                      </option>
+                      <option value="showroom_technician">
+                        Gonal Showroom Technician
+                      </option>
+                      <option value="optional">
+                        Optional Installation Help
+                      </option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-ink-primary">
+                      Installation Fee (₹ — 0 or blank = Free)
+                    </label>
+                    <Input
+                      name="installationFee"
+                      type="number"
+                      min={0}
+                      max={50000}
+                      defaultValue={
+                        editing?.installation_fee !== null &&
+                        editing?.installation_fee !== undefined
+                          ? editing.installation_fee
+                          : ""
+                      }
+                      placeholder="0 for free installation"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-ink-primary">
+                      Return Window Override (Days, optional)
+                    </label>
+                    <Input
+                      name="returnWindowDays"
+                      type="number"
+                      min={0}
+                      max={365}
+                      defaultValue={
+                        editing?.return_window_days !== null &&
+                        editing?.return_window_days !== undefined
+                          ? editing.return_window_days
+                          : ""
+                      }
+                      placeholder="Default: 7 days"
+                    />
+                  </div>
+                </div>
+
+                <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-ink-primary">
+                  <input
+                    type="checkbox"
+                    name="isReturnable"
+                    defaultChecked={editing ? editing.is_returnable !== false : true}
+                    className="h-4 w-4 accent-brand-primary"
+                  />
+                  <span>
+                    Eligible for Return / Replacement within configured window
+                  </span>
+                </label>
               </div>
 
               {/* Merchandising Labels */}

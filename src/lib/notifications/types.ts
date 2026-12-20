@@ -8,7 +8,8 @@ export type CustomerNotificationEventKey =
   | "customer.order_delivered"
   | "customer.order_cancelled"
   | "customer.pickup_ready"
-  | "customer.pickup_collected";
+  | "customer.pickup_collected"
+  | "customer.warranty_expiring";
 
 export type AdminAlertEventKey =
   | "admin.new_order"
@@ -18,7 +19,10 @@ export type AdminAlertEventKey =
   | "admin.low_stock"
   | "admin.out_of_stock"
   | "admin.notification_failed"
-  | "admin.invoice_failed";
+  | "admin.invoice_failed"
+  | "admin.return_requested"
+  | "admin.warranty_claim"
+  | "admin.installation_requested";
 
 export type NotificationEventKey =
   | CustomerNotificationEventKey

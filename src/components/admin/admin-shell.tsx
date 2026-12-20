@@ -21,6 +21,7 @@ import {
   Store,
   Tag,
   Truck,
+  Wrench,
 } from "lucide-react";
 import { signOutAdminAction } from "@/app/(admin-auth)/admin/login/actions";
 import { ColorModeToggle } from "@/components/theme/color-mode-toggle";
@@ -50,6 +51,7 @@ const ADMIN_NAV_ITEMS: readonly NavItem[] = [
   },
   { label: "Orders", href: "/admin/orders", icon: ShoppingBag, status: "ready" },
   { label: "Billing & Invoices", href: "/admin/billing", icon: FileText, status: "ready" },
+  { label: "Operations & Care", href: "/admin/operations", icon: Wrench, status: "ready" },
   { label: "Notifications", href: "/admin/notifications", icon: Bell, status: "ready" },
   { label: "Delivery & Pickup", href: "/admin/delivery", icon: Truck, status: "ready" },
   { label: "Inventory & Sale", href: "/admin/inventory", icon: Boxes, status: "ready" },
@@ -66,6 +68,7 @@ const WARM_PREFETCH_ROUTES = [
   "/admin/analytics",
   "/admin/orders",
   "/admin/billing",
+  "/admin/operations",
   "/admin/notifications",
   "/admin/delivery",
   "/admin/inventory",
@@ -81,6 +84,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/admin/analytics": "Analytics & Business Intelligence",
   "/admin/orders": "Orders & Fulfillment",
   "/admin/billing": "Billing & GST Invoices",
+  "/admin/operations": "Operations & After-Sales",
   "/admin/notifications": "Notifications & Alerts",
   "/admin/delivery": "Delivery & Pickup",
   "/admin/inventory": "Inventory & Quick Sale",

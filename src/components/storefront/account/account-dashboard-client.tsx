@@ -184,7 +184,7 @@ export function AccountDashboardClient({
       )}
 
       {/* Quick Account Shortcuts */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Link
           href="/account/orders"
           className="flex items-center justify-between rounded-token-lg border border-line bg-surface p-4 transition-colors hover:border-brand-primary/50"
@@ -199,6 +199,23 @@ export function AccountDashboardClient({
           </div>
           <span className="inline-flex h-11 w-11 items-center justify-center rounded-token-md bg-subtle text-brand-primary">
             <Package className="h-5 w-5" aria-hidden="true" />
+          </span>
+        </Link>
+
+        <Link
+          href="/account/after-sales"
+          className="flex items-center justify-between rounded-token-lg border border-line bg-surface p-4 transition-colors hover:border-brand-primary/50"
+        >
+          <div className="space-y-0.5">
+            <p className="text-xs font-semibold uppercase tracking-wide text-ink-secondary">
+              Warranties &amp; Care
+            </p>
+            <p className="font-display text-sm font-bold text-ink-primary">
+              Returns &amp; Service
+            </p>
+          </div>
+          <span className="inline-flex h-11 w-11 items-center justify-center rounded-token-md bg-subtle text-brand-primary">
+            <ShieldCheck className="h-5 w-5" aria-hidden="true" />
           </span>
         </Link>
 

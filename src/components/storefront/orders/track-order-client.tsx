@@ -29,6 +29,10 @@ import {
   type PaymentStatus,
 } from "@/lib/orders/constants";
 import { Badge } from "@/components/ui/badge";
+import {
+  GuestAfterSalesCard,
+  type TrackedAfterSalesSummary,
+} from "./guest-after-sales-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -84,6 +88,7 @@ interface TrackedOrderPayload {
   items: TrackedOrderItem[];
   history: TrackedHistoryEntry[];
   invoices?: TrackedInvoiceSummary[];
+  afterSales?: TrackedAfterSalesSummary;
 }
 
 export function TrackOrderClient({
@@ -547,6 +552,38 @@ export function TrackOrderClient({
               </Card>
             </div>
           </div>
+
+          <GuestAfterSalesCard
+            orderNumber={order.orderNumber}
+            phone={phone}
+            orderStatus={order.orderStatus}
+            items={order.items.map((it) => ({
+              id: it.id,
+              productTitle: it.productTitle,
+              quantity: it.quantity,
+            }))}
+            afterSales={order.afterSales}
+            onSubmitted={() => {
+              void fetch("/api/orders/track", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  orderNumber: order.orderNumber,
+                  phone: phone.trim(),
+                }),
+              })
+                .then((r) => (r.ok ? r.json() : null))
+                .then((data) => {
+                  if (data?.order) {
+                    setResult({
+                      order: data.order,
+                      isGuestOrder: Boolean(data.isGuestOrder),
+                    });
+                  }
+                })
+                .catch(() => undefined);
+            }}
+          />
 
           {result?.isGuestOrder && (
             <Card className="border-line bg-subtle/40 p-5">

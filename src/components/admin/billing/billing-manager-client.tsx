@@ -756,6 +756,48 @@ export function BillingManagerClient({
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-1.5">
                     <label
+                      htmlFor="defaultReturnWindowDays"
+                      className="text-xs font-semibold text-ink-primary"
+                    >
+                      Default Return / Replacement Window (Days after Delivery)
+                    </label>
+                    <Input
+                      id="defaultReturnWindowDays"
+                      name="defaultReturnWindowDays"
+                      type="number"
+                      min={0}
+                      max={365}
+                      defaultValue={settings.defaultReturnWindowDays}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="warrantyStartPolicy"
+                      className="text-xs font-semibold text-ink-primary"
+                    >
+                      Warranty Start Date Policy
+                    </label>
+                    <select
+                      id="warrantyStartPolicy"
+                      name="warrantyStartPolicy"
+                      defaultValue={settings.warrantyStartPolicy}
+                      className="h-10 w-full rounded-token-md border border-line bg-surface px-3 text-sm text-ink-primary"
+                    >
+                      <option value="invoice_then_delivery">
+                        Invoice Date (fallback to Delivery / Pickup Date)
+                      </option>
+                      <option value="delivery_date">
+                        Delivery / Showroom Pickup Date
+                      </option>
+                      <option value="invoice_date">Invoice Issue Date</option>
+                      <option value="order_date">Order Placement Date</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <label
                       htmlFor="invoiceFooterNotes"
                       className="text-xs font-semibold text-ink-primary"
                     >

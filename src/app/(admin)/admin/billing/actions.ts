@@ -48,6 +48,10 @@ const billingSettingsSchema = z.object({
   invoiceFooterNotes: z.string().trim().max(500).optional().default(""),
   bankDetailsText: z.string().trim().max(500).optional().default(""),
   authorizedSignatoryName: z.string().trim().max(120).optional().default(""),
+  defaultReturnWindowDays: z.coerce.number().int().min(0).max(365).default(7),
+  warrantyStartPolicy: z
+    .enum(["invoice_then_delivery", "delivery_date", "invoice_date", "order_date"])
+    .default("invoice_then_delivery"),
 });
 
 export async function saveBillingSettingsAction(
@@ -83,6 +87,9 @@ export async function saveBillingSettingsAction(
     invoiceFooterNotes: formData.get("invoiceFooterNotes") ?? "",
     bankDetailsText: formData.get("bankDetailsText") ?? "",
     authorizedSignatoryName: formData.get("authorizedSignatoryName") ?? "",
+    defaultReturnWindowDays: formData.get("defaultReturnWindowDays") ?? 7,
+    warrantyStartPolicy:
+      formData.get("warrantyStartPolicy") ?? "invoice_then_delivery",
   });
 
   if (!parsed.success) {
@@ -152,6 +159,8 @@ export async function saveBillingSettingsAction(
       invoice_footer_notes: d.invoiceFooterNotes || null,
       bank_details_text: d.bankDetailsText || null,
       authorized_signatory_name: d.authorizedSignatoryName || null,
+      default_return_window_days: d.defaultReturnWindowDays,
+      warranty_start_policy: d.warrantyStartPolicy,
     })
     .eq("id", 1);
 

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { normalizeIndianMobile } from "@/lib/checkout/guest-security";
+import { getAfterSalesForOrder } from "@/lib/after-sales/server";
 import { getInvoicesForOrder } from "@/lib/billing/server";
 import { getVerifiedOrderByNumberAndPhone } from "@/lib/orders/server";
 
@@ -65,7 +66,11 @@ export async function POST(request: NextRequest) {
 
   // Return safe tracking view (omitting internal user_id and raw payment gateway blobs)
   const { order, isGuestOrder } = result;
-  const issuedInvoices = (await getInvoicesForOrder(order.id)).filter(
+  const [rawInvoices, afterSales] = await Promise.all([
+    getInvoicesForOrder(order.id),
+    getAfterSalesForOrder(order.id),
+  ]);
+  const issuedInvoices = rawInvoices.filter(
     (inv) => inv.status === "issued" && inv.invoiceNumber
   );
 
@@ -115,6 +120,37 @@ export async function POST(request: NextRequest) {
         grandTotal: inv.grandTotal,
         issuedAt: inv.issuedAt,
       })),
+      afterSales: {
+        returns: afterSales.returns.map((r) => ({
+          id: r.id,
+          returnNumber: r.returnNumber,
+          requestType: r.requestType,
+          productTitle: r.productTitleSnapshot,
+          quantity: r.quantity,
+          status: r.status,
+          refundStatus: r.refundStatus,
+          customerVisibleNote: r.customerVisibleNote,
+        })),
+        warranties: afterSales.warranties.map((w) => ({
+          id: w.id,
+          warrantyNumber: w.warrantyNumber,
+          productTitle: w.productTitleSnapshot,
+          warrantyType: w.warrantyType,
+          startDate: w.startDate,
+          endDate: w.endDate,
+          durationMonths: w.durationMonths,
+        })),
+        serviceRequests: afterSales.serviceRequests.map((s) => ({
+          id: s.id,
+          requestNumber: s.requestNumber,
+          productTitle: s.productTitleSnapshot,
+          status: s.status,
+          preferredDate: s.preferredDate,
+          preferredSlot: s.preferredSlot,
+          serviceFee: s.serviceFee,
+          assignedTechnicianName: s.assignedTechnicianName,
+        })),
+      },
     },
   });
 }

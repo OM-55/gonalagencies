@@ -17,7 +17,9 @@ import {
   Printer,
 } from "lucide-react";
 import { requireCustomerSession } from "@/lib/auth/customer";
+import { getAfterSalesForOrder } from "@/lib/after-sales/server";
 import { getCustomerOrderInvoices } from "@/lib/billing/server";
+import { OrderAfterSalesPanel } from "@/components/storefront/orders/order-after-sales-panel";
 import {
   DOC_TYPE_SHORT_LABELS,
   formatInvoiceDateIST,
@@ -55,7 +57,10 @@ export default async function CustomerOrderDetailPage({
   if (!order) {
     notFound();
   }
-  const orderInvoices = await getCustomerOrderInvoices(order.id);
+  const [orderInvoices, afterSales] = await Promise.all([
+    getCustomerOrderInvoices(order.id),
+    getAfterSalesForOrder(order.id),
+  ]);
 
   const statusMeta = ORDER_STATUS_META[order.orderStatus];
   const paymentMeta = PAYMENT_STATUS_META[order.paymentStatus];
@@ -210,6 +215,26 @@ export default async function CustomerOrderDetailPage({
               ))}
             </CardContent>
           </Card>
+
+          {/* Returns, Warranty & Installation */}
+          <OrderAfterSalesPanel
+            orderId={order.id}
+            orderNumber={order.orderNumber}
+            orderStatus={order.orderStatus}
+            customerPhone={order.customerPhone}
+            items={order.items.map((i) => ({
+              id: i.id,
+              productTitle: i.productTitle,
+              sku: i.sku,
+              quantity: i.quantity,
+            }))}
+            returns={afterSales.returns}
+            warranties={afterSales.warranties}
+            warrantyClaims={afterSales.warrantyClaims}
+            serviceRequests={afterSales.serviceRequests}
+            itemPolicies={afterSales.itemPolicies}
+            globalReturnWindowDays={afterSales.globalReturnWindowDays}
+          />
 
           {/* Chronological Status History */}
           <Card>

@@ -32,6 +32,8 @@ export default async function AdminProductsPage() {
          description, warranty_summary, delivery_info, installation_info,
          delivery_scope, custom_delivery_fee, pickup_eligible,
          hsn_code, gst_rate,
+         is_returnable, return_window_days, warranty_duration_months,
+         warranty_type, warranty_provider, installation_mode, installation_fee,
          seo_title, seo_description, og_image_url,
          status, is_featured, is_bestseller, is_new_arrival, is_clearance,
          product_images(url, alt_text, is_primary, sort_order),
@@ -123,6 +125,33 @@ export default async function AdminProductsPage() {
       gst_rate:
         p.gst_rate !== null && p.gst_rate !== undefined
           ? Number(p.gst_rate)
+          : null,
+      is_returnable: Boolean(p.is_returnable ?? true),
+      return_window_days:
+        p.return_window_days !== null && p.return_window_days !== undefined
+          ? Number(p.return_window_days)
+          : null,
+      warranty_duration_months:
+        p.warranty_duration_months !== null &&
+        p.warranty_duration_months !== undefined
+          ? Number(p.warranty_duration_months)
+          : null,
+      warranty_type:
+        p.warranty_type === "none" ||
+        p.warranty_type === "seller" ||
+        p.warranty_type === "manufacturer_and_seller"
+          ? p.warranty_type
+          : "manufacturer",
+      warranty_provider: p.warranty_provider ?? null,
+      installation_mode:
+        p.installation_mode === "brand_authorized" ||
+        p.installation_mode === "showroom_technician" ||
+        p.installation_mode === "optional"
+          ? p.installation_mode
+          : "not_required",
+      installation_fee:
+        p.installation_fee !== null && p.installation_fee !== undefined
+          ? Number(p.installation_fee)
           : null,
       seo_title: p.seo_title ?? null,
       seo_description: p.seo_description ?? null,
