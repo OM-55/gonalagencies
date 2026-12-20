@@ -2,6 +2,7 @@ import "server-only";
 
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSupabaseServiceClient } from "@/lib/supabase/admin";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export interface StorageBucketHealth {
   name: string;
@@ -144,6 +145,7 @@ export async function getAdminSystemHealthReport(): Promise<SystemHealthReport> 
   }
 
   const service = createSupabaseServiceClient();
+  const authClient = await createSupabaseServerClient();
 
   // 1. Database connectivity + latency
   const dbStart = Date.now();
@@ -231,14 +233,14 @@ export async function getAdminSystemHealthReport(): Promise<SystemHealthReport> 
       .eq("status", "failed"),
     service
       .from("inventory")
-      .select("stock_quantity, low_stock_threshold, products!inner(status)")
+      .select("stock_qty, low_stock_threshold, products!inner(status)")
       .eq("products.status", "published"),
     service
       .from("notification_settings")
       .select("sandbox_mode")
       .eq("id", 1)
       .maybeSingle(),
-    service
+    authClient
       .from("audit_logs")
       .select("created_at, actor_email")
       .eq("action", "backup.json_export")
@@ -250,7 +252,7 @@ export async function getAdminSystemHealthReport(): Promise<SystemHealthReport> 
   let outOfStockProducts = 0;
   let lowStockProducts = 0;
   for (const row of invRowsRes.data ?? []) {
-    const qty = Number(row.stock_quantity ?? 0);
+    const qty = Number(row.stock_qty ?? 0);
     const threshold = Number(row.low_stock_threshold ?? 3);
     if (qty <= 0) {
       outOfStockProducts += 1;
