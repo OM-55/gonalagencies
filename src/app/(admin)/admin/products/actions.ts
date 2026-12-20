@@ -583,6 +583,53 @@ export async function deleteProductAction(
     const admin = await assertAdminActionRole(["owner", "manager"]);
     const supabase = await createSupabaseServerClient();
 
+    // Protect historical orders, stock ledger, returns, and warranties from cascade loss.
+    const [orderItemCheck, movementCheck, warrantyCheck, returnCheck] =
+      await Promise.all([
+        supabase
+          .from("order_items")
+          .select("id", { count: "exact", head: true })
+          .eq("product_id", id),
+        supabase
+          .from("inventory_movements")
+          .select("id", { count: "exact", head: true })
+          .eq("product_id", id),
+        supabase
+          .from("warranty_records")
+          .select("id", { count: "exact", head: true })
+          .eq("product_id", id),
+        supabase
+          .from("return_requests")
+          .select("id", { count: "exact", head: true })
+          .eq("product_id", id),
+      ]);
+
+    if (
+      orderItemCheck.error ||
+      movementCheck.error ||
+      warrantyCheck.error ||
+      returnCheck.error
+    ) {
+      return {
+        ok: false,
+        error:
+          "Could not verify product history before deletion. Please archive the product instead or try again.",
+      };
+    }
+
+    const linkedReasons: string[] = [];
+    if ((orderItemCheck.count ?? 0) > 0) linkedReasons.push("orders");
+    if ((movementCheck.count ?? 0) > 0) linkedReasons.push("inventory movements");
+    if ((warrantyCheck.count ?? 0) > 0) linkedReasons.push("warranty records");
+    if ((returnCheck.count ?? 0) > 0) linkedReasons.push("return requests");
+
+    if (linkedReasons.length > 0) {
+      return {
+        ok: false,
+        error: `Cannot permanently delete this product because it has linked ${linkedReasons.join(", ")}. Archive the product instead so it is hidden from the storefront while preserving audit history.`,
+      };
+    }
+
     const { error } = await supabase.from("products").delete().eq("id", id);
     if (error) return { ok: false, error: error.message };
 

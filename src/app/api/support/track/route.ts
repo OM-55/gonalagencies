@@ -6,6 +6,7 @@ import {
   addCustomerTicketReplyServer,
   getVerifiedGuestTicket,
 } from "@/lib/support/server";
+import { enforceApiRateLimit } from "@/lib/security/rate-limit";
 
 const lookupSchema = z.object({
   ticketNumber: z.string().trim().min(6).max(40),
@@ -32,6 +33,13 @@ const replySchema = lookupSchema.extend({
  * 10-digit Mobile Number (constant-time). Returns uniform 404 on any mismatch.
  */
 export async function POST(request: NextRequest) {
+  const limited = await enforceApiRateLimit(request, {
+    scope: "api:support:track",
+    maxRequests: 15,
+    windowSeconds: 900,
+  });
+  if (limited) return limited;
+
   if (!isSupabaseConfigured()) {
     return NextResponse.json({ error: "Service unavailable." }, { status: 503 });
   }
@@ -94,6 +102,13 @@ export async function POST(request: NextRequest) {
  * a reply on an open/non-closed ticket.
  */
 export async function PATCH(request: NextRequest) {
+  const limited = await enforceApiRateLimit(request, {
+    scope: "api:support:track-reply",
+    maxRequests: 12,
+    windowSeconds: 900,
+  });
+  if (limited) return limited;
+
   if (!isSupabaseConfigured()) {
     return NextResponse.json({ error: "Service unavailable." }, { status: 503 });
   }

@@ -5,6 +5,7 @@ import { normalizeIndianMobile } from "@/lib/checkout/guest-security";
 import { getAfterSalesForOrder } from "@/lib/after-sales/server";
 import { getInvoicesForOrder } from "@/lib/billing/server";
 import { getVerifiedOrderByNumberAndPhone } from "@/lib/orders/server";
+import { enforceApiRateLimit } from "@/lib/security/rate-limit";
 
 const trackOrderSchema = z.object({
   orderNumber: z
@@ -27,6 +28,13 @@ const trackOrderSchema = z.object({
  * Returns a uniform 404 error on any mismatch so attackers cannot enumerate valid order numbers.
  */
 export async function POST(request: NextRequest) {
+  const limited = await enforceApiRateLimit(request, {
+    scope: "api:orders:track",
+    maxRequests: 15,
+    windowSeconds: 900,
+  });
+  if (limited) return limited;
+
   if (!isSupabaseConfigured()) {
     return NextResponse.json(
       { error: "Order tracking is not configured in this environment." },

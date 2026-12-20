@@ -5,6 +5,7 @@ import { z } from "zod";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getAdminSession, recordAuditLog } from "@/lib/auth/admin";
+import { checkServerActionRateLimit } from "@/lib/security/rate-limit";
 
 const loginSchema = z.object({
   email: z.string().trim().email("Enter a valid email address."),
@@ -34,6 +35,18 @@ export async function signInAdminAction(
     return {
       error:
         "Supabase authentication is not configured yet. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in your environment.",
+    };
+  }
+
+  const rl = await checkServerActionRateLimit({
+    scope: "auth:admin:signin",
+    maxRequests: 10,
+    windowSeconds: 900,
+  });
+  if (!rl.allowed) {
+    return {
+      error:
+        "Too many admin login attempts. Please wait a few minutes and try again.",
     };
   }
 

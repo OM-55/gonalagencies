@@ -4,6 +4,9 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { normalizeIndianMobile } from "@/lib/checkout/guest-security";
 import { getVerifiedInvoiceByOrderAndPhone } from "@/lib/billing/server";
 import { generateInvoicePdfBuffer } from "@/lib/billing/pdf-generator";
+import { enforceApiRateLimit } from "@/lib/security/rate-limit";
+
+export const maxDuration = 30;
 
 const guestInvoiceSchema = z.object({
   orderNumber: z.string().trim().min(6).max(40),
@@ -21,6 +24,13 @@ const guestInvoiceSchema = z.object({
  * Returns uniform 404 on any mismatch to prevent order/invoice enumeration.
  */
 export async function POST(request: NextRequest) {
+  const limited = await enforceApiRateLimit(request, {
+    scope: "api:orders:track-invoice",
+    maxRequests: 15,
+    windowSeconds: 900,
+  });
+  if (limited) return limited;
+
   if (!isSupabaseConfigured()) {
     return NextResponse.json({ error: "Service unavailable." }, { status: 503 });
   }

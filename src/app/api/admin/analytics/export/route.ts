@@ -8,6 +8,7 @@ import {
 } from "@/lib/analytics/exporters";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 /**
  * GET /api/admin/analytics/export

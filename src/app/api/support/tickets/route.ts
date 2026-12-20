@@ -4,6 +4,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { getCustomerSession } from "@/lib/auth/customer";
 import { normalizeIndianMobile } from "@/lib/checkout/guest-security";
 import { createSupportTicketServer } from "@/lib/support/server";
+import { enforceApiRateLimit } from "@/lib/security/rate-limit";
 
 const createTicketSchema = z.object({
   customerName: z.string().trim().min(2, "Enter your name.").max(120),
@@ -48,6 +49,13 @@ const createTicketSchema = z.object({
  * Creates a support ticket for either a signed-in Customer or a Guest.
  */
 export async function POST(request: NextRequest) {
+  const limited = await enforceApiRateLimit(request, {
+    scope: "api:support:tickets",
+    maxRequests: 10,
+    windowSeconds: 900,
+  });
+  if (limited) return limited;
+
   if (!isSupabaseConfigured()) {
     return NextResponse.json(
       { error: "Support system is temporarily unavailable." },

@@ -22,7 +22,10 @@ import {
   dispatchCustomerOrderNotification,
   emitAdminAlert,
 } from "@/lib/notifications/service";
+import { enforceApiRateLimit } from "@/lib/security/rate-limit";
 import { formatINR } from "@/lib/utils";
+
+export const maxDuration = 30;
 
 const customerPlaceOrderSchema = z
   .object({
@@ -178,6 +181,13 @@ interface AtomicOrderRpcResult {
  * - Uses atomic PostgreSQL `FOR UPDATE` immediate stock deduction and idempotency keys.
  */
 export async function POST(request: NextRequest) {
+  const limited = await enforceApiRateLimit(request, {
+    scope: "api:checkout:place-order",
+    maxRequests: 12,
+    windowSeconds: 600,
+  });
+  if (limited) return limited;
+
   if (!isSupabaseConfigured()) {
     return NextResponse.json(
       { error: "Checkout is not configured in this environment." },

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { evaluateDeliveryForCheckout } from "@/lib/delivery/server";
+import { enforceApiRateLimit } from "@/lib/security/rate-limit";
 import type { DeliveryCheckItemInput, DeliveryScope } from "@/lib/delivery/types";
 
 const UUID_REGEX =
@@ -22,6 +23,13 @@ function createPublicReadClient() {
  * used by Product Detail Pages.
  */
 export async function GET(request: NextRequest) {
+  const limited = await enforceApiRateLimit(request, {
+    scope: "api:delivery:check",
+    maxRequests: 60,
+    windowSeconds: 600,
+  });
+  if (limited) return limited;
+
   const pincode = request.nextUrl.searchParams.get("pincode") ?? "";
   const productId = request.nextUrl.searchParams.get("productId") ?? "";
 

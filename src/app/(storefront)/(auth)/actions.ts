@@ -9,6 +9,7 @@ import {
   getPublicOrigin,
   getSafeCustomerRedirect,
 } from "@/lib/auth/customer";
+import { checkServerActionRateLimit } from "@/lib/security/rate-limit";
 
 export interface CustomerAuthActionState {
   error: string | null;
@@ -76,6 +77,19 @@ export async function signUpCustomerAction(
     return {
       error:
         "Customer accounts are not enabled in this local preview environment yet.",
+      success: null,
+    };
+  }
+
+  const rl = await checkServerActionRateLimit({
+    scope: "auth:customer:signup",
+    maxRequests: 10,
+    windowSeconds: 900,
+  });
+  if (!rl.allowed) {
+    return {
+      error:
+        "Too many sign-up attempts. Please wait a few minutes and try again.",
       success: null,
     };
   }
@@ -160,6 +174,18 @@ export async function resendVerificationEmailAction(
     return { error: "Authentication service is unavailable.", success: null };
   }
 
+  const rl = await checkServerActionRateLimit({
+    scope: "auth:customer:resend",
+    maxRequests: 6,
+    windowSeconds: 900,
+  });
+  if (!rl.allowed) {
+    return {
+      error: "Too many verification email requests. Please wait a few minutes.",
+      success: null,
+    };
+  }
+
   const cleanEmail = email.trim().toLowerCase();
   if (!cleanEmail) {
     return { error: "Please enter your email address first.", success: null };
@@ -196,6 +222,19 @@ export async function signInCustomerAction(
     return {
       error:
         "Customer sign-in is not enabled in this local preview environment yet.",
+      success: null,
+    };
+  }
+
+  const rl = await checkServerActionRateLimit({
+    scope: "auth:customer:signin",
+    maxRequests: 15,
+    windowSeconds: 900,
+  });
+  if (!rl.allowed) {
+    return {
+      error:
+        "Too many sign-in attempts. Please wait a few minutes and try again.",
       success: null,
     };
   }
@@ -247,6 +286,18 @@ export async function requestPasswordResetAction(
     return {
       error:
         "Password reset is not enabled in this local preview environment yet.",
+      success: null,
+    };
+  }
+
+  const rl = await checkServerActionRateLimit({
+    scope: "auth:customer:reset",
+    maxRequests: 6,
+    windowSeconds: 900,
+  });
+  if (!rl.allowed) {
+    return {
+      error: "Too many password reset requests. Please wait a few minutes.",
       success: null,
     };
   }

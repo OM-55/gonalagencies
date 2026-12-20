@@ -11,6 +11,7 @@ import {
   createServiceRequestServer,
   createWarrantyClaimServer,
 } from "@/lib/after-sales/server";
+import { enforceApiRateLimit } from "@/lib/security/rate-limit";
 
 const baseAuth = {
   orderNumber: z.string().trim().min(6).max(40),
@@ -62,6 +63,13 @@ const guestAfterSalesSchema = z.discriminatedUnion("action", [
  * constant-time Order Number + 10-digit Mobile verification.
  */
 export async function POST(request: NextRequest) {
+  const limited = await enforceApiRateLimit(request, {
+    scope: "api:after-sales:guest",
+    maxRequests: 12,
+    windowSeconds: 900,
+  });
+  if (limited) return limited;
+
   if (!isSupabaseConfigured()) {
     return NextResponse.json({ error: "Service unavailable." }, { status: 503 });
   }

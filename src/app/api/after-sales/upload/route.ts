@@ -5,6 +5,9 @@ import { createSupabaseServiceClient } from "@/lib/supabase/admin";
 import { getCustomerSession } from "@/lib/auth/customer";
 import { getAdminSession } from "@/lib/auth/admin";
 import { verifyPhoneMatchConstantTime } from "@/lib/checkout/guest-security";
+import { enforceApiRateLimit } from "@/lib/security/rate-limit";
+
+export const maxDuration = 30;
 
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -64,6 +67,13 @@ function detectSafeFileType(
  *   - Guest passing verified `orderNumber` + 10-digit `phone`.
  */
 export async function POST(request: NextRequest) {
+  const limited = await enforceApiRateLimit(request, {
+    scope: "api:after-sales:upload",
+    maxRequests: 12,
+    windowSeconds: 600,
+  });
+  if (limited) return limited;
+
   if (!isSupabaseConfigured()) {
     return NextResponse.json({ error: "Storage unavailable." }, { status: 503 });
   }
